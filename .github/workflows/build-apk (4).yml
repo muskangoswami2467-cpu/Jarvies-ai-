@@ -1,0 +1,567 @@
+name: Build Jarvies AI APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Configure preinstalled Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Using Android SDK: $SDK"
+          echo "sdk.dir=$SDK" > local.properties
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then SDKM="$(command -v sdkmanager || true)"; fi
+          if [ -n "$SDKM" ]; then
+            yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+            if [ ! -d "$SDK/platforms/android-34" ]; then "$SDKM" "platforms;android-34"; fi
+            if [ ! -d "$SDK/build-tools/34.0.0" ]; then "$SDKM" "build-tools;34.0.0"; fi
+          fi
+          ls -la "$SDK/platforms" "$SDK/build-tools" || true
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate Jarvies AI Android Project
+        run: |
+          mkdir -p app/src/main/java/com/gaurav/jarvis
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+
+          cat << 'GRADLE_EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "JarviesAI"
+          include(":app")
+          GRADLE_EOF
+
+          cat << 'GRADLE_EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.5.0" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          GRADLE_EOF
+
+          cat << 'GRADLE_EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          GRADLE_EOF
+
+          cat << 'GRADLE_EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.gaurav.jarvis"
+              compileSdk = 34
+              defaultConfig {
+                  applicationId = "com.gaurav.jarvis"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "2.0"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+              buildFeatures {
+                  compose = true
+              }
+              composeOptions {
+                  kotlinCompilerExtensionVersion = "1.5.14"
+              }
+          }
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.activity:activity-compose:1.9.0")
+              implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.material3:material3")
+          }
+          GRADLE_EOF
+
+          cat << 'XML_EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Jarvies AI</string>
+          </resources>
+          XML_EOF
+
+          cat << 'XML_EOF' > app/src/main/res/values/themes.xml
+          <resources>
+              <style name="Theme.JarviesAI" parent="android:Theme.Material.NoActionBar">
+                  <item name="android:windowBackground">#060D19</item>
+                  <item name="android:statusBarColor">#060D19</item>
+                  <item name="android:navigationBarColor">#060D19</item>
+              </style>
+          </resources>
+          XML_EOF
+
+          cat << 'XML_EOF' > app/src/main/res/drawable/ic_jarvies_bg.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#060D19" android:pathData="M0,0h108v108h-108z"/>
+          </vector>
+          XML_EOF
+
+          cat << 'XML_EOF' > app/src/main/res/drawable/ic_jarvies_fg.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#00000000" android:strokeColor="#3B82F6" android:strokeWidth="3"
+                  android:pathData="M54,22 A32,32 0 1,1 53.99,22"/>
+              <path android:fillColor="#00000000" android:strokeColor="#22D3EE" android:strokeWidth="4"
+                  android:pathData="M54,32 A22,22 0 1,1 53.99,32"/>
+              <path android:fillColor="#22D3EE"
+                  android:pathData="M54,43 A11,11 0 1,1 53.99,43"/>
+          </vector>
+          XML_EOF
+
+          cat << 'XML_EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_jarvies_bg"/>
+              <foreground android:drawable="@drawable/ic_jarvies_fg"/>
+          </adaptive-icon>
+          XML_EOF
+
+          cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+
+          cat << 'XML_EOF' > app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+              <uses-permission android:name="android.permission.CAMERA"/>
+              <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
+              <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+              <uses-feature android:name="android.hardware.camera.flash" android:required="false"/>
+              <application
+                  android:allowBackup="true"
+                  android:label="@string/app_name"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.JarviesAI">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:showWhenLocked="true"
+                      android:turnScreenOn="true"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.ASSIST"/>
+                          <category android:name="android.intent.category.DEFAULT"/>
+                      </intent-filter>
+                  </activity>
+                  <service
+                      android:name=".JarviesTileService"
+                      android:exported="true"
+                      android:label="Jarvies AI"
+                      android:icon="@drawable/ic_jarvies_fg"
+                      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+                      <intent-filter>
+                          <action android:name="android.service.quicksettings.action.QS_TILE"/>
+                      </intent-filter>
+                  </service>
+              </application>
+          </manifest>
+          XML_EOF
+
+          cat << 'KT_EOF' > app/src/main/java/com/gaurav/jarvis/JarviesTileService.kt
+          package com.gaurav.jarvis
+          import android.app.PendingIntent
+          import android.content.Intent
+          import android.os.Build
+          import android.service.quicksettings.Tile
+          import android.service.quicksettings.TileService
+          class JarviesTileService : TileService() {
+              override fun onStartListening() {
+                  qsTile?.apply { state = Tile.STATE_ACTIVE; label = "Jarvies AI"; updateTile() }
+              }
+              override fun onClick() {
+                  val i = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      val pi = PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE)
+                      startActivityAndCollapse(pi)
+                  } else {
+                      @Suppress("DEPRECATION")
+                      startActivityAndCollapse(i)
+                  }
+              }
+          }
+          KT_EOF
+
+          cat << 'KT_EOF' > app/src/main/java/com/gaurav/jarvis/MainActivity.kt
+          package com.gaurav.jarvis
+
+          import android.Manifest
+          import android.app.role.RoleManager
+          import android.content.Context
+          import android.content.Intent
+          import android.content.IntentFilter
+          import android.content.pm.PackageManager
+          import android.hardware.camera2.CameraCharacteristics
+          import android.hardware.camera2.CameraManager
+          import android.media.AudioManager
+          import android.os.BatteryManager
+          import android.os.Build
+          import android.os.Bundle
+          import android.provider.AlarmClock
+          import android.provider.Settings
+          import android.speech.RecognizerIntent
+          import android.speech.tts.TextToSpeech
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.foundation.BorderStroke
+          import androidx.compose.foundation.Image
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.res.painterResource
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.core.content.ContextCompat
+          import java.security.MessageDigest
+          import java.security.SecureRandom
+          import java.util.Locale
+          import kotlin.math.log2
+
+          class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
+              private var tts: TextToSpeech? = null
+              private var ttsReady = false
+              private var statusText by mutableStateOf("Ready")
+              private var lastUser by mutableStateOf("Hi Jarvis tum kya kar sakte ho")
+              private var lastReply by mutableStateOf(
+                  "Ji Gaurav sir, main Jarvies AI hoon. Python/CS basics, Ethical Cyber (Hash, SHA-256, Caesar, Phishing URL, OWASP), Class 11th formulas, Study Mode timer, Flashlight, Battery, aur OS Assistant — sab ready hai."
+              )
+              private var input by mutableStateOf("")
+
+              private val permLauncher = registerForActivityResult(
+                  ActivityResultContracts.RequestMultiplePermissions()
+              ) { }
+
+              private val roleLauncher = registerForActivityResult(
+                  ActivityResultContracts.StartActivityForResult()
+              ) { }
+
+              private val voiceLauncher = registerForActivityResult(
+                  ActivityResultContracts.StartActivityForResult()
+              ) { res ->
+                  if (res.resultCode == RESULT_OK) {
+                      val spoken = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                      if (!spoken.isNullOrBlank()) handleCommand(spoken)
+                  }
+                  statusText = "Ready"
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  tts = TextToSpeech(this, this)
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                  }
+                  setContent {
+                      val bg = Color(0xFF060D19)
+                      val card = Color(0xFF0B172A)
+                      val elevated = Color(0xFF10213B)
+                      val border = Color(0xFF173458)
+                      val cyan = Color(0xFF22D3EE)
+                      val textMain = Color(0xFFE6F4FF)
+                      val textSub = Color(0xFF93B4D4)
+                      MaterialTheme(colorScheme = darkColorScheme(primary = cyan, background = bg, surface = card)) {
+                          Column(
+                              modifier = Modifier.fillMaxSize().background(bg).padding(16.dp),
+                              verticalArrangement = Arrangement.SpaceBetween
+                          ) {
+                              Row(
+                                  modifier = Modifier.fillMaxWidth(),
+                                  verticalAlignment = Alignment.CenterVertically,
+                                  horizontalArrangement = Arrangement.SpaceBetween
+                              ) {
+                                  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                      Image(
+                                          painter = painterResource(id = R.drawable.ic_jarvies_fg),
+                                          contentDescription = "Jarvies AI",
+                                          modifier = Modifier.size(38.dp).clip(CircleShape).background(elevated)
+                                      )
+                                      Column {
+                                          Text("Jarvies AI", color = textMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                          Text("by Gaurav", color = textSub, fontSize = 12.sp)
+                                      }
+                                  }
+                                  Text(statusText, color = cyan, fontSize = 12.sp)
+                              }
+
+                              Column(
+                                  modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 18.dp),
+                                  verticalArrangement = Arrangement.spacedBy(12.dp),
+                                  horizontalAlignment = Alignment.CenterHorizontally
+                              ) {
+                                  Image(
+                                      painter = painterResource(id = R.drawable.ic_jarvies_fg),
+                                      contentDescription = "Arc",
+                                      modifier = Modifier.size(110.dp).clip(CircleShape).background(elevated)
+                                  )
+                                  Surface(color = elevated, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {
+                                      Text(lastUser, color = textSub, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
+                                  }
+                                  Surface(color = card, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {
+                                      Text(lastReply, color = textMain, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(14.dp))
+                                  }
+                              }
+
+                              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                      listOf(
+                                          "Features" to { handleCommand("tum kya kar sakte ho") },
+                                          "Study Mode" to { handleCommand("study mode") },
+                                          "Set OS AI" to { requestAssistantRole() }
+                                      ).forEach { (label, action) ->
+                                          Surface(
+                                              onClick = action,
+                                              color = card,
+                                              shape = RoundedCornerShape(8.dp),
+                                              border = BorderStroke(1.dp, border),
+                                              modifier = Modifier.weight(1f)
+                                          ) {
+                                              Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                                                  Text(label, color = textSub, fontSize = 12.sp, maxLines = 1)
+                                              }
+                                          }
+                                      }
+                                  }
+                                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                      OutlinedTextField(
+                                          value = input,
+                                          onValueChange = { input = it },
+                                          placeholder = { Text("Ask Jarvies...", color = textSub, fontSize = 13.sp) },
+                                          singleLine = true,
+                                          shape = RoundedCornerShape(10.dp),
+                                          colors = OutlinedTextFieldDefaults.colors(
+                                              focusedBorderColor = cyan,
+                                              unfocusedBorderColor = border,
+                                              focusedTextColor = textMain,
+                                              unfocusedTextColor = textMain,
+                                              focusedContainerColor = card,
+                                              unfocusedContainerColor = card
+                                          ),
+                                          modifier = Modifier.weight(1f)
+                                      )
+                                      Button(
+                                          onClick = {
+                                              if (input.isBlank()) launchMic() else {
+                                                  val q = input.trim(); input = ""; handleCommand(q)
+                                              }
+                                          },
+                                          colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = Color(0xFF04101C)),
+                                          shape = RoundedCornerShape(10.dp),
+                                          modifier = Modifier.height(52.dp)
+                                      ) {
+                                          Text(if (input.isBlank()) "Mic" else "Send", fontWeight = FontWeight.SemiBold)
+                                      }
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+
+              private fun handleCommand(raw: String) {
+                  val cmd = raw.trim()
+                  val lower = cmd.lowercase(Locale.US)
+                  lastUser = cmd
+                  val reply = when {
+                      listOf("kya kar sakte", "features", "powers").any { lower.contains(it) } ->
+                          "Main Jarvies AI hoon: Python/CS basics (convert base 65), Cyber tools (sha256 text, identify hash, caesar text, check url, passphrase, owasp), Class 11 formulas (formula escape velocity, molarity, trig, quadratic), Study Mode, Flashlight on/off, Battery status, aur OS Default Assistant role."
+                      lower.contains("study mode") -> {
+                          val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                          am.ringerMode = AudioManager.RINGER_MODE_VIBRATE
+                          try {
+                              startActivity(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, 1500).putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvies Study Mode").putExtra(AlarmClock.EXTRA_SKIP_UI, true))
+                          } catch (_: Exception) { }
+                          "Study Mode on: phone vibrate par set hai aur 25 minute Pomodoro timer start ho gaya."
+                      }
+                      lower.contains("flashlight") || lower.contains("torch") -> toggleTorch(!lower.contains("off") && !lower.contains("band"))
+                      lower.contains("battery") -> {
+                          val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                          val lvl = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                          val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+                          val pct = if (lvl >= 0) (lvl * 100 / scale) else 0
+                          "Battery level $pct percent hai, sir. Tip: Aap 'formula escape velocity' ya 'owasp' bhi poochh sakte hain."
+                      }
+                      lower.startsWith("sha256 ") -> {
+                          val text = cmd.substringAfter("sha256 ").trim()
+                          val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+                          "SHA-256: $digest"
+                      }
+                      lower.startsWith("identify hash ") -> identifyHash(cmd.substringAfter("identify hash ").trim())
+                      lower.startsWith("caesar ") -> {
+                          val t = cmd.substringAfter("caesar ").trim()
+                          val enc = t.map { c -> when (c) { in 'a'..'z' -> 'a' + (c - 'a' + 3) % 26; in 'A'..'Z' -> 'A' + (c - 'A' + 3) % 26; else -> c } }.joinToString("")
+                          "Caesar +3: $enc"
+                      }
+                      lower.startsWith("convert base ") -> convertBase(cmd.substringAfter("convert base ").trim())
+                      lower.startsWith("check url ") -> checkUrl(cmd.substringAfter("check url ").trim())
+                      lower.contains("passphrase") -> genPassphrase()
+                      lower.contains("owasp") -> "OWASP Top 10: A01 Access Control, A02 Crypto Failures, A03 Injection, A04 Insecure Design, A05 Misconfig, A06 Vuln Components, A07 Auth Failures, A08 Integrity, A09 Logging, A10 SSRF."
+                      lower.startsWith("formula ") -> lookupFormula(cmd.substringAfter("formula ").trim())
+                      else -> "Command mila: $cmd. Tip: Try 'features', 'study mode', 'battery', 'sha256 hello', 'caesar gaurav', 'convert base 65', 'passphrase', 'owasp', ya 'formula escape velocity'."
+                  }
+                  lastReply = reply
+                  statusText = "Ready"
+                  speak(reply)
+              }
+
+              private fun toggleTorch(on: Boolean): String {
+                  return try {
+                      val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                      val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: return "Flashlight nahi mili."
+                      cm.setTorchMode(id, on)
+                      if (on) "Flashlight on kar di hai." else "Flashlight off kar di hai."
+                  } catch (_: Exception) { "Flashlight access error." }
+              }
+
+              private fun identifyHash(h: String): String = when {
+                  h.startsWith("\$2") -> "bcrypt password hash (Strong)"
+                  h.length == 32 -> "MD5 / NTLM (128-bit, Weak)"
+                  h.length == 40 -> "SHA-1 (160-bit, Deprecated)"
+                  h.length == 64 -> "SHA-256 (256-bit, Strong)"
+                  h.length == 128 -> "SHA-512 (512-bit, Very Strong)"
+                  else -> "Length ${h.length}: unknown hash format."
+              }
+
+              private fun convertBase(raw: String): String {
+                  val n = when {
+                      raw.startsWith("0x", true) -> raw.drop(2).toLongOrNull(16)
+                      raw.startsWith("0b", true) -> raw.drop(2).toLongOrNull(2)
+                      else -> raw.toLongOrNull(10)
+                  } ?: return "Invalid number. Example: convert base 65"
+                  return "DEC: $n | BIN: 0b${n.toString(2)} | HEX: 0x${n.toString(16).uppercase()} | OCT: 0o${n.toString(8)}"
+              }
+
+              private fun checkUrl(url: String): String {
+                  val l = url.lowercase(Locale.US)
+                  val flags = mutableListOf<String>()
+                  if (l.startsWith("http://")) flags.add("Insecure HTTP")
+                  if (l.contains("@")) flags.add("Contains @ spoof")
+                  if (listOf("verify", "login-now", "urgent", "kyc", "free-gift").any { l.contains(it) }) flags.add("Lure keyword")
+                  if (listOf(".xyz", ".zip", ".top", ".click", ".tk").any { l.contains(it) }) flags.add("Low-trust TLD")
+                  return if (flags.isEmpty()) "No static red flags found — domain check karein." else "Red flags: ${flags.joinToString(", ")}"
+              }
+
+              private fun genPassphrase(): String {
+                  val words = listOf("photon", "cipher", "matrix", "cobalt", "kernel", "socket", "python", "vector", "orbit", "signal", "shield", "binary")
+                  val rng = SecureRandom()
+                  val pass = (1..4).joinToString("-") { words[rng.nextInt(words.size)] } + "-${rng.nextInt(90) + 10}"
+                  val entropy = (pass.length * log2(40.0)).toInt()
+                  return "Strong Passphrase: $pass (~$entropy bits)"
+              }
+
+              private fun lookupFormula(q: String): String {
+                  val l = q.lowercase(Locale.US)
+                  return when {
+                      l.contains("escape") -> "Physics: v_e = sqrt(2GM/R) ≈ 11.2 km/s"
+                      l.contains("kinetic") -> "Physics: KE = 1/2 m v^2 = p^2 / 2m"
+                      l.contains("molar") -> "Chemistry: M = n_solute / V_solution(L)"
+                      l.contains("gas") -> "Chemistry: P V = n R T (R = 8.314)"
+                      l.contains("trig") -> "Maths: sin^2(θ) + cos^2(θ) = 1 | sin(A+B)=sinA cosB+cosA sinB"
+                      l.contains("quad") -> "Maths: x = (-b ± sqrt(b^2 - 4ac)) / 2a"
+                      l.contains("morgan") -> "CS: not(A and B) = (not A) or (not B)"
+                      else -> "Formulas ready: escape velocity, kinetic energy, molarity, ideal gas, trig, quadratic, de morgan."
+                  }
+              }
+
+              private fun requestAssistantRole() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                      val rm = getSystemService(RoleManager::class.java)
+                      if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && !rm.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+                          roleLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
+                          return
+                      }
+                  }
+                  startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+              }
+
+              private fun launchMic() {
+                  val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                  }
+                  try { statusText = "Listening..."; voiceLauncher.launch(i) } catch (_: Exception) { statusText = "Mic unavailable" }
+              }
+
+              override fun onInit(status: Int) {
+                  if (status == TextToSpeech.SUCCESS) {
+                      val res = tts?.setLanguage(Locale("en", "IN"))
+                      if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) tts?.language = Locale.US
+                      tts?.setSpeechRate(0.98f)
+                      ttsReady = true
+                  }
+              }
+
+              private fun speak(text: String) {
+                  if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvies")
+              }
+
+              override fun onDestroy() {
+                  tts?.stop(); tts?.shutdown(); super.onDestroy()
+              }
+          }
+          KT_EOF
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
