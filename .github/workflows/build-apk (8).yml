@@ -1,0 +1,2799 @@
+name: Build GAURAV JARVIS MARK VIII APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Configure Android SDK 36
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Using Android SDK: $SDK"
+          echo "sdk.dir=$SDK" > local.properties
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then SDKM="$(command -v sdkmanager || true)"; fi
+          if [ -n "$SDKM" ]; then
+            yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+            if [ ! -d "$SDK/platforms/android-36" ]; then "$SDKM" "platforms;android-36"; fi
+            if [ ! -d "$SDK/build-tools/36.0.0" ]; then "$SDKM" "build-tools;36.0.0"; fi
+          else
+            echo "ERROR: sdkmanager not found" >&2
+            exit 1
+          fi
+          ls -la "$SDK/platforms" "$SDK/build-tools" || true
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Generate GAURAV JARVIS MARK VIII Android Project
+        run: |
+          mkdir -p app/src/main/java/com/gaurav/jarvis
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/drawable-nodpi
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+
+          cat << 'GRADLE_EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "JarviesMarkVII"
+          include(":app")
+          GRADLE_EOF
+
+          cat << 'GRADLE_EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.9.1" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+          }
+          GRADLE_EOF
+
+          cat << 'GRADLE_EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2560m -Dfile.encoding=UTF-8
+          org.gradle.daemon=false
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          GRADLE_EOF
+
+          cat << 'GRADLE_EOF' > app/proguard-rules.pro
+          -keep class org.vosk.** { *; }
+          -keep class com.sun.jna.** { *; }
+          GRADLE_EOF
+
+          cat << 'GRADLE_EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
+          android {
+              namespace = "com.gaurav.jarvis"
+              compileSdk = 36
+              defaultConfig {
+                  applicationId = "com.gaurav.jarvis"
+                  minSdk = 26
+                  targetSdk = 36
+                  versionCode = 8
+                  versionName = "8.0"
+                  ndk {
+                      abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+                  }
+              }
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              buildFeatures {
+                  compose = true
+              }
+              packaging {
+                  jniLibs {
+                      useLegacyPackaging = false
+                      pickFirsts.add("**/libjnidispatch.so")
+                      pickFirsts.add("**/libvosk.so")
+                  }
+                  resources {
+                      excludes.add("/META-INF/{AL2.0,LGPL2.1}")
+                  }
+              }
+          }
+          kotlin {
+              compilerOptions {
+                  jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+              }
+          }
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.activity:activity-compose:1.9.0")
+              implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.material3:material3")
+              // On-device offline Vosk wake-word engine (16KB page-size safe for Android 15/16)
+              implementation("net.java.dev.jna:jna:5.18.1@aar")
+              implementation("com.alphacephei:vosk-android:0.3.75@aar")
+          }
+          GRADLE_EOF
+
+          cat << 'XML_EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Jarvies AI</string>
+          </resources>
+          XML_EOF
+
+          cat << 'XML_EOF' > app/src/main/res/values/themes.xml
+          <resources>
+              <style name="Theme.JarviesAI" parent="android:Theme.Material.NoActionBar">
+                  <item name="android:windowBackground">#060D19</item>
+                  <item name="android:statusBarColor">#060D19</item>
+                  <item name="android:navigationBarColor">#060D19</item>
+              </style>
+          </resources>
+          XML_EOF
+
+          cat << 'XML_EOF' > app/src/main/res/drawable/ic_jarvies_fg.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp"
+              android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="2"
+                  android:pathData="M12,3 A9,9 0 1,1 11.99,3"/>
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M12,8 A4,4 0 1,1 11.99,8"/>
+          </vector>
+          XML_EOF
+
+          cat << 'ICON_EOF' > /tmp/jarvies_icon.b64
+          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
+          ICON_EOF
+          base64 -d /tmp/jarvies_icon.b64 > app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp app/src/main/res/mipmap-xxxhdpi/ic_launcher.png app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+          cp app/src/main/res/mipmap-xxxhdpi/ic_launcher.png app/src/main/res/drawable-nodpi/jarvies_icon.png
+          rm -f /tmp/jarvies_icon.b64
+
+          cat << 'XML_EOF' > app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+              <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+              <uses-permission android:name="android.permission.CAMERA"/>
+              <uses-permission android:name="android.permission.VIBRATE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+              <uses-permission android:name="android.permission.WAKE_LOCK"/>
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+              <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+              <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
+              <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+              <uses-feature android:name="android.hardware.camera.flash" android:required="false"/>
+              <queries>
+                  <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+                  <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
+                  <intent><action android:name="android.intent.action.DIAL"/></intent>
+                  <intent><action android:name="android.media.action.STILL_IMAGE_CAMERA"/></intent>
+                  <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+                  <intent><action android:name="android.speech.RecognitionService"/></intent>
+                  <package android:name="com.google.android.youtube"/>
+                  <package android:name="com.android.chrome"/>
+                  <package android:name="com.google.android.googlequicksearchbox"/>
+                  <package android:name="com.google.android.apps.photos"/>
+                  <package android:name="com.google.android.contacts"/>
+                  <package android:name="com.whatsapp"/>
+                  <package android:name="com.instagram.android"/>
+                  <package android:name="org.telegram.messenger"/>
+                  <package android:name="com.spotify.music"/>
+                  <package android:name="com.google.android.gm"/>
+                  <package android:name="com.google.android.apps.maps"/>
+                  <package android:name="com.android.vending"/>
+                  <package android:name="com.termux"/>
+                  <package android:name="ru.iiec.pydroid3"/>
+                  <package android:name="com.snapchat.android"/>
+                  <package android:name="com.discord"/>
+                  <package android:name="com.github.android"/>
+              </queries>
+              <application
+                  android:allowBackup="true"
+                  android:label="@string/app_name"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.JarviesAI">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTask"
+                      android:showWhenLocked="true"
+                      android:turnScreenOn="true"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.ASSIST"/>
+                          <category android:name="android.intent.category.DEFAULT"/>
+                      </intent-filter>
+                  </activity>
+                  <service
+                      android:name=".JarvisMarkViiService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:stopWithTask="false"
+                      android:foregroundServiceType="microphone"/>
+                  <!-- Android 14/15/16 compliant: NEVER starts microphone silently after reboot -->
+                  <receiver
+                      android:name=".JarvisBootNotificationReceiver"
+                      android:enabled="true"
+                      android:exported="true"
+                      android:directBootAware="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                          <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                      </intent-filter>
+                  </receiver>
+                  <service
+                      android:name=".JarviesTileService"
+                      android:exported="true"
+                      android:label="Jarvies AI"
+                      android:icon="@drawable/ic_jarvies_fg"
+                      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+                      <intent-filter>
+                          <action android:name="android.service.quicksettings.action.QS_TILE"/>
+                      </intent-filter>
+                  </service>
+                  <service
+                      android:name=".JarvisNotificationListener"
+                      android:exported="true"
+                      android:label="Jarvis WhatsApp &amp; SMS Reader"
+                      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.service.notification.NotificationListenerService"/>
+                      </intent-filter>
+                  </service>
+              </application>
+          </manifest>
+          XML_EOF
+
+          cat << 'KT_EOF' > app/src/main/java/com/gaurav/jarvis/JarvisMarkViiConfig.kt
+          package com.gaurav.jarvis
+
+          import android.content.Context
+          import android.content.SharedPreferences
+
+          data class VoskModelSpec(val id: String, val label: String, val sizeLabel: String, val url: String)
+
+          object JarvisMarkViiConfig {
+              const val PREFS_NAME = "jarvies_mark_vii_prefs"
+              const val KEY_MODEL_ID = "vosk_model_id"
+              const val KEY_CONV_TIMEOUT = "conv_timeout_sec"
+              const val KEY_VAD_SAVER = "battery_saver_vad"
+              const val KEY_MUTED = "mic_muted"
+              const val KEY_VOICE_NAME = "voice_name"
+              const val KEY_VOICE_PITCH = "voice_pitch"
+              const val KEY_VOICE_RATE = "voice_rate"
+              const val KEY_AI_MODE = "ai_mode"
+              const val KEY_AI_PROVIDER = "ai_provider"
+              const val USER_NAME = "Gaurav"
+              const val OWNER_NAME = "Coder Gaurav Goswami"
+              const val KEY_GEMINI = "key_gemini"
+              const val KEY_GROQ = "key_groq"
+              const val KEY_OPENAI = "key_openai"
+              const val KEY_OPENROUTER = "key_openrouter"
+              const val KEY_DEEPSEEK = "key_deepseek"
+              const val KEY_MISTRAL = "key_mistral"
+              const val KEY_PERPLEXITY = "key_perplexity"
+              const val KEY_CLAUDE = "key_claude"
+              const val KEY_NOTES = "saved_notes_json"
+
+              val MODELS = listOf(
+                  VoskModelSpec("en-in", "Indian English / Hinglish", "~36 MB", "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip"),
+                  VoskModelSpec("hi", "Hindi (Devanagari)", "~42 MB", "https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip"),
+                  VoskModelSpec("en-us", "English (US)", "~40 MB", "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip")
+              )
+
+              val TIMEOUT_OPTIONS = listOf(10, 20, 30, 60)
+
+              fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+              fun specFor(id: String): VoskModelSpec = MODELS.firstOrNull { it.id == id } ?: MODELS.first()
+          }
+          KT_EOF
+
+          cat << 'KT_EOF' > app/src/main/java/com/gaurav/jarvis/JarviesTileService.kt
+          package com.gaurav.jarvis
+
+          import android.app.PendingIntent
+          import android.content.Intent
+          import android.os.Build
+          import android.service.quicksettings.Tile
+          import android.service.quicksettings.TileService
+
+          class JarviesTileService : TileService() {
+              override fun onStartListening() {
+                  qsTile?.apply {
+                      state = if (JarvisMarkViiService.snapshot.isServiceRunning) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+                      label = "Jarvis VII"
+                      updateTile()
+                  }
+              }
+              override fun onClick() {
+                  val i = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      val pi = PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                      startActivityAndCollapse(pi)
+                  } else {
+                      @Suppress("DEPRECATION")
+                      startActivityAndCollapse(i)
+                  }
+              }
+          }
+          KT_EOF
+
+          cat << 'KT_EOF' > app/src/main/java/com/gaurav/jarvis/JarvisNotificationListener.kt
+          package com.gaurav.jarvis
+
+          import android.app.Notification
+          import android.app.RemoteInput
+          import android.content.ComponentName
+          import android.content.Context
+          import android.content.Intent
+          import android.os.Bundle
+          import android.provider.Settings
+          import android.service.notification.NotificationListenerService
+          import android.service.notification.StatusBarNotification
+          import java.text.SimpleDateFormat
+          import java.util.Date
+          import java.util.Locale
+
+          data class IncomingMsg(
+              val id: String,
+              val appLabel: String,
+              val pkg: String,
+              val sender: String,
+              val text: String,
+              val timeLabel: String,
+              val timestamp: Long,
+              val replyAction: Notification.Action? = null
+          )
+
+          class JarvisNotificationListener : NotificationListenerService() {
+              override fun onNotificationPosted(sbn: StatusBarNotification?) {
+                  if (sbn == null) return
+                  val pkg = sbn.packageName ?: return
+                  val appLabel = when (pkg) {
+                      "com.whatsapp" -> "WhatsApp"
+                      "com.whatsapp.w4b" -> "WhatsApp Business"
+                      "com.google.android.apps.messaging", "com.android.mms", "com.samsung.android.messaging" -> "SMS"
+                      else -> return
+                  }
+                  val n = sbn.notification ?: return
+                  if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+                  val extras = n.extras ?: return
+                  val sender = (extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "").trim()
+                  val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+                      ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "").trim()
+                  if (sender.isBlank() || text.isBlank()) return
+                  if (text.contains("new messages", true) && text.first().isDigit()) return
+                  if (text.equals("Checking for new messages", true)) return
+
+                  val replyAct = n.actions?.firstOrNull { act ->
+                      act.remoteInputs?.any { !it.resultKey.isNullOrBlank() } == true
+                  }
+                  val tLabel = SimpleDateFormat("hh:mm a", Locale.US).format(Date(sbn.postTime))
+                  val entry = IncomingMsg("${pkg}_${sbn.id}_${sbn.postTime}", appLabel, pkg, sender, text, tLabel, sbn.postTime, replyAct)
+                  addMessage(entry)
+              }
+
+              companion object {
+                  private const val MAX_ITEMS = 25
+                  private val lock = Any()
+                  private val inbox = mutableListOf<IncomingMsg>()
+                  @Volatile var onInboxUpdated: ((List<IncomingMsg>) -> Unit)? = null
+
+                  fun isEnabled(ctx: Context): Boolean {
+                      val flat = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: return false
+                      val cn = ComponentName(ctx, JarvisNotificationListener::class.java).flattenToString()
+                      return flat.contains(cn) || flat.contains("${ctx.packageName}/.JarvisNotificationListener")
+                  }
+
+                  fun openSettings(ctx: Context): Boolean = try {
+                      ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                      true
+                  } catch (_: Exception) { false }
+
+                  private fun addMessage(msg: IncomingMsg) {
+                      val snapshot: List<IncomingMsg>
+                      synchronized(lock) {
+                          val duplicate = inbox.firstOrNull()?.let { it.sender == msg.sender && it.text == msg.text && (msg.timestamp - it.timestamp) < 4000L } ?: false
+                          if (duplicate) return
+                          inbox.add(0, msg)
+                          while (inbox.size > MAX_ITEMS) inbox.removeAt(inbox.lastIndex)
+                          snapshot = inbox.toList()
+                      }
+                      onInboxUpdated?.invoke(snapshot)
+                  }
+
+                  fun getAll(): List<IncomingMsg> = synchronized(lock) { inbox.toList() }
+                  fun getWhatsApp(): List<IncomingMsg> = synchronized(lock) { inbox.filter { it.pkg.startsWith("com.whatsapp") } }
+                  fun clearAll() {
+                      synchronized(lock) { inbox.clear() }
+                      onInboxUpdated?.invoke(emptyList())
+                  }
+
+                  fun sendReply(ctx: Context, targetName: String?, replyText: String): Pair<Boolean, String> {
+                      val target: IncomingMsg? = synchronized(lock) {
+                          if (!targetName.isNullOrBlank()) {
+                              inbox.firstOrNull { it.replyAction != null && it.sender.contains(targetName, ignoreCase = true) }
+                          } else {
+                              inbox.firstOrNull { it.replyAction != null }
+                          }
+                      }
+                      val act = target?.replyAction ?: return false to "Reply ke liye koi active WhatsApp/SMS notification nahi mila."
+                      val remoteInputs = act.remoteInputs ?: return false to "Is notification mein direct reply available nahi hai."
+                      return try {
+                          val intent = Intent()
+                          val bundle = Bundle()
+                          for (ri in remoteInputs) bundle.putCharSequence(ri.resultKey, replyText)
+                          RemoteInput.addResultsToIntent(remoteInputs, intent, bundle)
+                          act.actionIntent.send(ctx, 0, intent)
+                          true to "${target.sender} ko reply bhej diya hai: \"$replyText\""
+                      } catch (e: Exception) {
+                          false to "Reply bhejne mein error: ${e.message}"
+                      }
+                  }
+              }
+          }
+          KT_EOF
+
+          cat << 'KT_EOF' > app/src/main/java/com/gaurav/jarvis/JarvisBootNotificationReceiver.kt
+          package com.gaurav.jarvis
+
+          import android.Manifest
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.os.Build
+          import androidx.core.content.ContextCompat
+
+          // Android 14/15/16 compliant: NEVER starts microphone recording silently on reboot.
+          // Instead, posts a user-facing notification asking Gaurav to tap and activate MARK VII.
+          class JarvisBootNotificationReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                      ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                  ) {
+                      return
+                  }
+                  val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  val channelId = "mark_vii_reboot_channel"
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val ch = NotificationChannel(channelId, "Jarvis Reboot Prompt", NotificationManager.IMPORTANCE_DEFAULT)
+                      nm.createNotificationChannel(ch)
+                  }
+                  val openIntent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                  val pi = PendingIntent.getActivity(context, 700, openIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                  val notif = Notification.Builder(context, channelId)
+                      .setContentTitle("GAURAV JARVIS — MARK VII")
+                      .setContentText("Phone restarted. Tap to open and activate voice listening.")
+                      .setSmallIcon(R.drawable.ic_jarvies_fg)
+                      .setContentIntent(pi)
+                      .setAutoCancel(true)
+                      .build()
+                  nm.notify(7001, notif)
+              }
+          }
+          KT_EOF
+
+          cat << 'KT_EOF' > app/src/main/java/com/gaurav/jarvis/MarkViiVoskEngine.kt
+          package com.gaurav.jarvis
+
+          import android.Manifest
+          import android.content.Context
+          import android.content.pm.PackageManager
+          import android.media.AudioFormat
+          import android.media.AudioRecord
+          import android.media.MediaRecorder
+          import androidx.core.content.ContextCompat
+          import org.json.JSONObject
+          import org.vosk.LibVosk
+          import org.vosk.LogLevel
+          import org.vosk.Model
+          import org.vosk.Recognizer
+          import java.io.BufferedInputStream
+          import java.io.File
+          import java.io.FileOutputStream
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.util.zip.ZipInputStream
+          import kotlin.math.sqrt
+
+          // Strictly on-device offline Vosk wake-word & speech recognition engine.
+          // NEVER saves or transmits raw microphone audio anywhere.
+          class MarkViiVoskEngine(private val ctx: Context) {
+              companion object {
+                  const val SAMPLE_RATE = 16000
+                  private const val VAD_RMS_THRESHOLD = 260.0
+                  private const val VAD_HANGOVER_MS = 1500L
+
+                  fun modelRoot(ctx: Context): File = File(ctx.filesDir, "vosk-models").apply { mkdirs() }
+
+                  fun modelDir(ctx: Context, modelId: String): File = File(modelRoot(ctx), modelId)
+
+                  fun isModelInstalled(ctx: Context, modelId: String): Boolean {
+                      val dir = modelDir(ctx, modelId)
+                      return File(dir, "conf").isDirectory && (File(dir, "am").isDirectory || File(dir, "ivector").isDirectory || File(dir, "graph").isDirectory)
+                  }
+
+                  fun downloadAndInstall(
+                      ctx: Context,
+                      spec: VoskModelSpec,
+                      onProgress: (Int, String) -> Unit,
+                      onSuccess: () -> Unit,
+                      onError: (String) -> Unit
+                  ) {
+                      val tmpZip = File(ctx.cacheDir, "vosk_${spec.id}.zip")
+                      val stageDir = File(ctx.cacheDir, "vosk_stage_${spec.id}")
+                      try {
+                          if (stageDir.exists()) stageDir.deleteRecursively()
+                          stageDir.mkdirs()
+                          onProgress(2, "Connecting...")
+                          var url = URL(spec.url)
+                          var conn = (url.openConnection() as HttpURLConnection).apply {
+                              connectTimeout = 20000
+                              readTimeout = 45000
+                              instanceFollowRedirects = true
+                          }
+                          var code = conn.responseCode
+                          var hops = 0
+                          while (code in 300..399 && hops < 5) {
+                              val loc = conn.getHeaderField("Location") ?: break
+                              conn.disconnect()
+                              url = URL(loc)
+                              conn = (url.openConnection() as HttpURLConnection).apply {
+                                  connectTimeout = 20000
+                                  readTimeout = 45000
+                                  instanceFollowRedirects = true
+                              }
+                              code = conn.responseCode
+                              hops++
+                          }
+                          if (code !in 200..299) throw RuntimeException("HTTP $code downloading model")
+                          val total = conn.contentLengthLong
+                          var readSum = 0L
+                          BufferedInputStream(conn.inputStream).use { input ->
+                              FileOutputStream(tmpZip).use { out ->
+                                  val buf = ByteArray(16384)
+                                  while (true) {
+                                      val n = input.read(buf)
+                                      if (n <= 0) break
+                                      out.write(buf, 0, n)
+                                      readSum += n
+                                      if (total > 0L) {
+                                          val pct = ((readSum * 75L) / total).toInt().coerceIn(2, 78)
+                                          onProgress(pct, "Downloading ${readSum / (1024 * 1024)} MB / ${total / (1024 * 1024)} MB")
+                                      }
+                                  }
+                              }
+                          }
+                          conn.disconnect()
+                          onProgress(82, "Extracting offline model...")
+                          val canonicalStage = stageDir.canonicalPath
+                          val canonicalPrefix = canonicalStage + File.separator
+                          ZipInputStream(BufferedInputStream(tmpZip.inputStream())).use { zis ->
+                              val buf = ByteArray(16384)
+                              while (true) {
+                                  val entry = zis.nextEntry ?: break
+                                  val outFile = File(stageDir, entry.name)
+                                  val canonicalOut = outFile.canonicalPath
+                                  // Zip Slip path traversal protection with strict directory separator boundary
+                                  if (canonicalOut != canonicalStage && !canonicalOut.startsWith(canonicalPrefix)) {
+                                      throw SecurityException("Unsafe archive entry")
+                                  }
+                                  if (entry.isDirectory) {
+                                      outFile.mkdirs()
+                                  } else {
+                                      outFile.parentFile?.mkdirs()
+                                      FileOutputStream(outFile).use { fos ->
+                                          while (true) {
+                                              val c = zis.read(buf)
+                                              if (c <= 0) break
+                                              fos.write(buf, 0, c)
+                                          }
+                                      }
+                                  }
+                                  zis.closeEntry()
+                              }
+                          }
+                          val extractedRoot = stageDir.listFiles()?.firstOrNull { it.isDirectory && File(it, "conf").isDirectory }
+                              ?: if (File(stageDir, "conf").isDirectory) stageDir else throw RuntimeException("Invalid Vosk model structure")
+                          val target = modelDir(ctx, spec.id)
+                          if (target.exists()) target.deleteRecursively()
+                          extractedRoot.copyRecursively(target, overwrite = true)
+                          stageDir.deleteRecursively()
+                          tmpZip.delete()
+                          onProgress(100, "Installed")
+                          onSuccess()
+                      } catch (e: Exception) {
+                          try { tmpZip.delete() } catch (_: Exception) {}
+                          try { stageDir.deleteRecursively() } catch (_: Exception) {}
+                          onError(e.message ?: "Model download failed")
+                      }
+                  }
+              }
+
+              @Volatile private var running = false
+              @Volatile private var paused = false
+              @Volatile private var vadEnabled = true
+              private var worker: Thread? = null
+              private var audioRecord: AudioRecord? = null
+              private var model: Model? = null
+              private var recognizer: Recognizer? = null
+
+              fun setPaused(pause: Boolean) { paused = pause }
+              fun setVadSaver(enabled: Boolean) { vadEnabled = enabled }
+              fun isRunning(): Boolean = running
+              fun isRecording(): Boolean = running && !paused && audioRecord != null
+
+              fun start(
+                  modelId: String,
+                  onPartial: (String) -> Unit,
+                  onFinal: (String) -> Unit,
+                  onMicState: (Boolean) -> Unit,
+                  onError: (String) -> Unit
+              ) {
+                  stop()
+                  if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      onError("Microphone permission not granted")
+                      return
+                  }
+                  val dir = modelDir(ctx, modelId)
+                  if (!isModelInstalled(ctx, modelId)) {
+                      onError("Vosk model ($modelId) not installed yet. Tap Vosk to download.")
+                      return
+                  }
+                  running = true
+                  worker = Thread({
+                      try {
+                          LibVosk.setLogLevel(LogLevel.WARNINGS)
+                          val m = Model(dir.absolutePath)
+                          val r = Recognizer(m, SAMPLE_RATE.toFloat())
+                          model = m
+                          recognizer = r
+
+                          val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+                          val bufBytes = maxOf(minBuf * 2, 6400)
+                          val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufBytes)
+                          if (rec.state != AudioRecord.STATE_INITIALIZED) {
+                              rec.release()
+                              throw IllegalStateException("AudioRecord failed to initialize (mic may be busy)")
+                          }
+                          audioRecord = rec
+                          rec.startRecording()
+                          onMicState(!paused)
+
+                          val pcm = ShortArray(3200)
+                          var lastVoiceMs = 0L
+                          var lastPartialSent = ""
+
+                          while (running) {
+                              if (paused) {
+                                  onMicState(false)
+                                  Thread.sleep(100L)
+                                  continue
+                              }
+                              onMicState(true)
+                              val n = rec.read(pcm, 0, pcm.size)
+                              if (n <= 0) {
+                                  if (n == AudioRecord.ERROR_INVALID_OPERATION || n == AudioRecord.ERROR_BAD_VALUE) {
+                                      throw IllegalStateException("AudioRecord read error: $n")
+                                  }
+                                  Thread.sleep(25L)
+                                  continue
+                              }
+                              // Battery-conscious VAD RMS energy gate
+                              var sumSq = 0.0
+                              for (i in 0 until n) {
+                                  val s = pcm[i].toDouble()
+                                  sumSq += s * s
+                              }
+                              val rms = sqrt(sumSq / n)
+                              val now = System.currentTimeMillis()
+                              if (rms >= VAD_RMS_THRESHOLD) lastVoiceMs = now
+                              val activeWindow = !vadEnabled || (now - lastVoiceMs <= VAD_HANGOVER_MS)
+                              if (!activeWindow) continue
+
+                              if (r.acceptWaveForm(pcm, n)) {
+                                  val txt = parseField(r.result, "text")
+                                  lastPartialSent = ""
+                                  if (txt.isNotBlank()) onFinal(txt)
+                              } else {
+                                  val partial = parseField(r.partialResult, "partial")
+                                  if (partial.isNotBlank() && partial != lastPartialSent) {
+                                      lastPartialSent = partial
+                                      onPartial(partial)
+                                  }
+                              }
+                          }
+                      } catch (e: Exception) {
+                          if (running) onError(e.message ?: "Vosk engine error")
+                      } finally {
+                          onMicState(false)
+                          releaseNative()
+                      }
+                  }, "JarvisMarkViiVosk").apply { start() }
+              }
+
+              private fun parseField(json: String, field: String): String = try {
+                  JSONObject(json).optString(field, "").trim()
+              } catch (_: Exception) { "" }
+
+              private fun releaseNative() {
+                  try { audioRecord?.stop() } catch (_: Exception) {}
+                  try { audioRecord?.release() } catch (_: Exception) {}
+                  audioRecord = null
+                  try { recognizer?.close() } catch (_: Exception) {}
+                  recognizer = null
+                  try { model?.close() } catch (_: Exception) {}
+                  model = null
+              }
+
+              fun stop() {
+                  running = false
+                  val t = worker
+                  worker = null
+                  if (t != null && t != Thread.currentThread()) {
+                      try { t.join(700L) } catch (_: Exception) {}
+                  }
+                  releaseNative()
+              }
+          }
+          KT_EOF
+
+          cat << 'KT_EOF' > app/src/main/java/com/gaurav/jarvis/JarviesCommands.kt
+          package com.gaurav.jarvis
+
+          import android.content.Context
+          import android.content.Intent
+          import android.content.IntentFilter
+          import android.hardware.camera2.CameraCharacteristics
+          import android.hardware.camera2.CameraManager
+          import android.media.AudioManager
+          import android.net.Uri
+          import android.os.BatteryManager
+          import android.provider.AlarmClock
+          import android.provider.ContactsContract
+          import android.provider.MediaStore
+          import android.provider.Settings
+          import java.security.MessageDigest
+          import java.security.SecureRandom
+          import java.text.SimpleDateFormat
+          import java.util.Calendar
+          import java.util.Date
+          import java.util.Locale
+          import kotlin.math.log2
+
+          data class LocalResult(val handled: Boolean, val reply: String = "", val openUi: Boolean = false, val openHomework: Boolean = false)
+
+          object JarviesCommands {
+              fun timeGreeting(): String {
+                  val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                  return when (h) {
+                      in 5..11 -> "Good Morning"
+                      in 12..16 -> "Good Afternoon"
+                      in 17..20 -> "Good Evening"
+                      else -> "Good Evening"
+                  }
+              }
+
+              fun wakeGreeting(): String = "${timeGreeting()}! Yes ${JarvisMarkViiConfig.USER_NAME} sir, boliye main aapki kya help karoon?"
+
+              fun stripWakePhrase(raw: String): String? {
+                  val lower = raw.lowercase(Locale.US).replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+                  val wakes = listOf(
+                      "hey jarvis", "hey jarvies", "hi jarvis", "hi jarvies", "hii jarvis", "hii jarvies",
+                      "hello jarvis", "hello jarvies", "ok jarvis", "okay jarvis", "jarvies", "jarvish", "jarvis"
+                  )
+                  val padded = " $lower "
+                  for (w in wakes) {
+                      val idx = padded.indexOf(" $w ")
+                      if (idx >= 0) return padded.substring(idx + w.length + 2).trim()
+                  }
+                  return null
+              }
+
+              fun handle(ctx: Context, raw: String): LocalResult {
+                  val cmd = raw.trim()
+                  val l = cmd.lowercase(Locale.US)
+                      .replace("khol do", "open ")
+                      .replace("kholo", "open")
+                      .replace("chala do", "open ")
+                      .replace("chalao", "open")
+                      .replace("open the ", "open ")
+                      .trim()
+
+                  // Assistant UI activation phrase
+                  if (hasAny(l, "open my ai assistant", "open ai assistant", "open assistant", "open jarvis", "open jarvies")) {
+                      return LocalResult(true, "${timeGreeting()} ${JarvisMarkViiConfig.USER_NAME} sir! AI assistant interface open kar raha hoon.", openUi = true)
+                  }
+
+                  // Camera OCR Homework Solver trigger
+                  if (hasAny(l, "homework solve", "solve homework", "scan question", "camera solver", "photo solve", "solve photo", "scan homework")) {
+                      return LocalResult(true, "Camera Homework Solver open kar raha hoon, ${JarvisMarkViiConfig.USER_NAME} sir. Photo click karein ya gallery se select karein.", openUi = true, openHomework = true)
+                  }
+
+                  // Smart Routines (#1)
+                  if (hasAny(l, "home mode", "home routine", "ghar aa gaya")) {
+                      setSilent(ctx, false)
+                      adjustVolume(ctx, 1)
+                      val waCount = JarvisNotificationListener.getWhatsApp().size
+                      val bi = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                      val lvl = bi?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                      val scale = bi?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+                      val pct = if (lvl >= 0) (lvl * 100 / scale) else 0
+                      return LocalResult(true, "Home Routine active, ${JarvisMarkViiConfig.USER_NAME} sir. Sound normal hai, battery $pct percent, aur $waCount unread WhatsApp messages hain.")
+                  }
+                  if (hasAny(l, "night coding", "coding mode", "coding routine")) {
+                      setSilent(ctx, true)
+                      adjustVolume(ctx, -1)
+                      return LocalResult(true, "Night Coding Routine active, ${JarvisMarkViiConfig.USER_NAME} sir. Phone vibrate mode aur low volume par hai. Pydroid ya Termux open kar sakte hain.")
+                  }
+                  if (hasAny(l, "reset routine")) {
+                      setSilent(ctx, false)
+                      return LocalResult(true, "Normal routine restore kar diya hai, ${JarvisMarkViiConfig.USER_NAME} sir.")
+                  }
+
+                  // WhatsApp & SMS Manager (#2)
+                  if (hasAny(l, "clear whatsapp", "mark read", "whatsapp clear", "clear messages")) {
+                      JarvisNotificationListener.clearAll()
+                      return LocalResult(true, "Saare unread WhatsApp aur SMS alerts clear kar diye gaye hain, sir.")
+                  }
+                  if (l.startsWith("reply to ")) {
+                      val rest = cmd.substringAfter("reply to ").trim()
+                      val parts = rest.split(" ", limit = 2)
+                      if (parts.size == 2) {
+                          val (_, msg) = JarvisNotificationListener.sendReply(ctx, parts[0], parts[1])
+                          return LocalResult(true, msg)
+                      }
+                  }
+                  if (l.startsWith("reply ") || l.startsWith("whatsapp reply ")) {
+                      val body = cmd.replace(Regex("(?i)^(whatsapp\\s+)?reply\\s+"), "").trim()
+                      if (body.isNotBlank()) {
+                          val (_, msg) = JarvisNotificationListener.sendReply(ctx, null, body)
+                          return LocalResult(true, msg)
+                      }
+                  }
+                  if (hasAny(l, "check whatsapp", "whatsapp check", "new whatsapp", "koi message aaya", "koi new msg", "new msg", "unread whatsapp", "unread message", "read whatsapp", "whatsapp message", "padh kar sunao", "last message", "whatsapp pe koi")) {
+                      if (!JarvisNotificationListener.isEnabled(ctx)) {
+                          JarvisNotificationListener.openSettings(ctx)
+                          return LocalResult(true, "WhatsApp aur SMS messages padhne ke liye pehle Android Notification Access ON karein. Settings screen open kar raha hoon.")
+                      }
+                      val msgs = if (l.contains("sms")) JarvisNotificationListener.getAll() else JarvisNotificationListener.getWhatsApp().ifEmpty { JarvisNotificationListener.getAll() }
+                      if (msgs.isEmpty()) {
+                          return LocalResult(true, "Abhi WhatsApp par koi naya message nahi aaya hai, ${JarvisMarkViiConfig.USER_NAME} sir.")
+                      }
+                      val sb = StringBuilder("WhatsApp par ${msgs.size} naye messages hain. ")
+                      msgs.take(5).forEachIndexed { idx, m -> sb.append("${idx + 1}. ${m.sender} (${m.appLabel}): ${m.text}. ") }
+                      sb.append("Reply bhejne ke liye bol sakte hain: reply apna message.")
+                      return LocalResult(true, sb.toString())
+                  }
+
+                  // Owner identity
+                  if (hasAny(l, "who is your owner", "your owner", "owner kaun", "owner kon", "malik kaun", "malik kon", "kisne banaya", "kise banaya", "who made you", "who created you")) {
+                      return LocalResult(true, "Mujhe ${JarvisMarkViiConfig.OWNER_NAME} ne banaya hai. Mere owner ${JarvisMarkViiConfig.OWNER_NAME} hain.")
+                  }
+                  if (hasAny(l, "mera naam", "my name")) {
+                      return LocalResult(true, "Aapka naam ${JarvisMarkViiConfig.USER_NAME} sir hai.")
+                  }
+
+                  // Time-based greetings
+                  if (hasAny(l, "good morning", "gm jarvis")) return LocalResult(true, "Good Morning ${JarvisMarkViiConfig.USER_NAME} sir! Boliye main aapki kya help karoon?")
+                  if (hasAny(l, "good afternoon")) return LocalResult(true, "Good Afternoon ${JarvisMarkViiConfig.USER_NAME} sir! Boliye kya kaam hai?")
+                  if (hasAny(l, "good evening")) return LocalResult(true, "Good Evening ${JarvisMarkViiConfig.USER_NAME} sir! Padhai ya coding shuru karein?")
+                  if (hasAny(l, "good night", "shubh ratri")) return LocalResult(true, "Good Night ${JarvisMarkViiConfig.USER_NAME} sir! Main standby par hoon.")
+
+                  // Self intro
+                  if (hasAny(l, "kya kar sakte", "features", "powers", "what can you do")) {
+                      return LocalResult(true, "Main GAURAV JARVIS MARK VIII hoon — On-Device Vosk offline wake (Hey Jarvis), 8 AI providers auto-failover, Smart Routines (Study/Home/Night Coding), WhatsApp & SMS Notification Reader + Direct Reply, Camera OCR Homework Solver, Persistent Notes, Daily Briefing, Alarm/Timer, Safe Calc, Unit Converter, aur Full Phone Control.")
+                  }
+
+                  // Persistent On-Device Notes
+                  if (l.startsWith("note ") || l.startsWith("remember ") || l.startsWith("yaad rakhna ")) {
+                      val body = cmd.substringAfter(" ").trim()
+                      if (body.isNotBlank()) {
+                          val p = JarvisMarkViiConfig.prefs(ctx)
+                          val arr = try { org.json.JSONArray(p.getString(JarvisMarkViiConfig.KEY_NOTES, "[]")) } catch (_: Exception) { org.json.JSONArray() }
+                          arr.put(body)
+                          p.edit().putString(JarvisMarkViiConfig.KEY_NOTES, arr.toString()).apply()
+                          return LocalResult(true, "Note save kar diya hai, sir: $body (Total notes: ${arr.length()})")
+                      }
+                  }
+                  if (hasAny(l, "show notes", "my notes", "read notes", "mere notes", "saved notes")) {
+                      val arr = try { org.json.JSONArray(JarvisMarkViiConfig.prefs(ctx).getString(JarvisMarkViiConfig.KEY_NOTES, "[]")) } catch (_: Exception) { org.json.JSONArray() }
+                      if (arr.length() == 0) return LocalResult(true, "Abhi koi saved note nahi hai. Bol sakte hain: note kal physics revision.")
+                      val sb = StringBuilder("Aapke saved notes: ")
+                      for (idx in 0 until minOf(arr.length(), 8)) { sb.append("${idx + 1}. ${arr.optString(idx)}. ") }
+                      return LocalResult(true, sb.toString())
+                  }
+                  if (hasAny(l, "clear notes", "delete notes", "notes hatao")) {
+                      JarvisMarkViiConfig.prefs(ctx).edit().putString(JarvisMarkViiConfig.KEY_NOTES, "[]").apply()
+                      return LocalResult(true, "Saare saved notes clear kar diye gaye hain, sir.")
+                  }
+
+                  // Daily Briefing
+                  if (hasAny(l, "daily briefing", "morning briefing", "mera briefing", "briefing")) {
+                      val bi = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                      val lvl = bi?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                      val scale = bi?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+                      val pct = if (lvl >= 0) (lvl * 100 / scale) else 0
+                      val nowTime = SimpleDateFormat("hh:mm a", Locale.US).format(Date())
+                      val nowDate = SimpleDateFormat("EEEE, dd MMM", Locale.US).format(Date())
+                      val notesArr = try { org.json.JSONArray(JarvisMarkViiConfig.prefs(ctx).getString(JarvisMarkViiConfig.KEY_NOTES, "[]")) } catch (_: Exception) { org.json.JSONArray() }
+                      return LocalResult(true, "${timeGreeting()} ${JarvisMarkViiConfig.USER_NAME} sir! Aaj $nowDate hai, samay $nowTime. Battery $pct percent hai, aur aapke ${notesArr.length()} notes saved hain. Vosk offline wake aur Multi-AI ready hai.")
+                  }
+
+                  // Timer & Alarm intents
+                  if (l.contains("timer")) {
+                      val numMatch = Regex("(\\d+)").find(l)
+                      val amt = numMatch?.groupValues?.get(1)?.toIntOrNull() ?: 5
+                      val isSec = hasAny(l, "second", "sec")
+                      val seconds = if (isSec) amt.coerceIn(1, 3600) else (amt * 60).coerceIn(10, 14400)
+                      val ok = tryStart(ctx, Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, seconds).putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvis Timer").putExtra(AlarmClock.EXTRA_SKIP_UI, true))
+                      return LocalResult(true, if (ok) "$amt ${if (isSec) "second" else "minute"} ka timer start kar diya hai, sir." else "Timer set nahi ho saka.")
+                  }
+                  if (hasAny(l, "set alarm", "alarm lagao")) {
+                      val m = Regex("(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?").find(l)
+                      if (m != null) {
+                          var hr = m.groupValues[1].toIntOrNull() ?: 7
+                          val min = m.groupValues[2].toIntOrNull() ?: 0
+                          val mer = m.groupValues[3]
+                          if (mer == "pm" && hr in 1..11) hr += 12
+                          if (mer == "am" && hr == 12) hr = 0
+                          val ok = tryStart(ctx, Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, hr.coerceIn(0, 23)).putExtra(AlarmClock.EXTRA_MINUTES, min.coerceIn(0, 59)).putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvis Alarm"))
+                          return LocalResult(true, if (ok) "${"%02d".format(hr)}:${"%02d".format(min)} ka alarm set kar raha hoon, sir." else "Alarm set nahi ho saka.")
+                      }
+                  }
+
+                  // Safe Calculator & Unit Converter
+                  if (l.startsWith("calc ") || l.startsWith("calculate ")) {
+                      val expr = cmd.substringAfter(" ").trim()
+                      return LocalResult(true, safeCalc(expr))
+                  }
+                  if (l.startsWith("convert ") && !l.startsWith("convert base ")) {
+                      val conv = convertUnit(l.removePrefix("convert ").trim())
+                      if (conv != null) return LocalResult(true, conv)
+                  }
+
+                  // YouTube Search / Play
+                  if ((hasWord(l, "youtube") || hasWord(l, "yt")) && (l.contains("play ") || l.contains("search ") || l.contains("par ") || l.contains("pe "))) {
+                      val q = cmd.replace(Regex("(?i)(\\bsearch\\b|\\bplay\\b|on youtube|youtube par|youtube pe|\\byoutube\\b|chalao|chala do|\\byt\\b)"), "").trim()
+                      if (q.isNotBlank()) {
+                          return if (openUrl(ctx, "https://www.youtube.com/results?search_query=${Uri.encode(q)}")) {
+                              LocalResult(true, "YouTube par '$q' search kar raha hoon, sir.")
+                          } else LocalResult(true, "YouTube open karne mein error aaya.")
+                      }
+                  }
+
+                  // Google Search
+                  if (l.startsWith("search google ") || l.startsWith("google search ") || l.startsWith("google par ") || l.startsWith("google ") || l.startsWith("search ")) {
+                      val q = cmd.replace(Regex("(?i)^(search google|google search|google par|google|search)\\s+"), "").trim()
+                      if (q.isNotBlank() && q.lowercase(Locale.US) !in listOf("open", "kholo", "app")) {
+                          return if (openUrl(ctx, "https://www.google.com/search?q=${Uri.encode(q)}")) {
+                              LocalResult(true, "Google par '$q' search kar raha hoon, sir.")
+                          } else LocalResult(true, "Browser open nahi ho saka.")
+                      }
+                  }
+
+                  // Call / Dial
+                  if (l.startsWith("call ") || l.startsWith("dial ")) {
+                      val target = cmd.substringAfter(" ").trim().replace(Regex("[^0-9+*#]"), "")
+                      if (target.length >= 3) {
+                          return try {
+                              ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$target")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                              LocalResult(true, "$target par dialer open kar raha hoon, sir.")
+                          } catch (_: Exception) { LocalResult(true, "Dialer open nahi hua.") }
+                      }
+                  }
+
+                  // Open core & popular apps (word-boundary guarded)
+                  val wantsOpen = hasWord(l, "open") || hasWord(l, "launch") || hasWord(l, "start") || cmd.trim().split(Regex("\\s+")).size <= 2
+                  if (wantsOpen && (hasWord(l, "youtube") || hasWord(l, "yt"))) return openPkgOrUrl(ctx, "com.google.android.youtube", "https://www.youtube.com", "YouTube")
+                  if (wantsOpen && (hasWord(l, "google") || hasWord(l, "chrome") || hasWord(l, "browser"))) {
+                      val ok = tryLaunchPkg(ctx, "com.google.android.googlequicksearchbox") || tryLaunchPkg(ctx, "com.android.chrome") || openUrl(ctx, "https://www.google.com")
+                      return LocalResult(true, if (ok) "Google open kar diya hai, sir." else "Google open nahi ho saka.")
+                  }
+                  if (wantsOpen && (hasWord(l, "contact") || hasWord(l, "contacts") || hasWord(l, "phonebook") || hasAny(l, "call log", "dialer"))) {
+                      return try {
+                          ctx.startActivity(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                          LocalResult(true, "Contacts open kar diya hai, sir.")
+                      } catch (_: Exception) { openPkgOrIntent(ctx, "com.google.android.contacts", Intent(Intent.ACTION_DIAL), "Contacts") }
+                  }
+                  if (wantsOpen && (hasWord(l, "gallery") || hasWord(l, "photos") || hasWord(l, "photo"))) {
+                      val ok = tryStart(ctx, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY)) || tryLaunchPkg(ctx, "com.google.android.apps.photos") || tryStart(ctx, Intent(Intent.ACTION_VIEW).setType("image/*"))
+                      return LocalResult(true, if (ok) "Gallery open kar di hai, sir." else "Gallery app nahi mili.")
+                  }
+                  if (wantsOpen && (hasWord(l, "camera") || hasWord(l, "selfie") || hasWord(l, "cam"))) {
+                      val action = if (l.contains("video")) MediaStore.ACTION_VIDEO_CAMERA else MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
+                      val ok = tryStart(ctx, Intent(action)) || tryStart(ctx, Intent(MediaStore.ACTION_IMAGE_CAPTURE))
+                      return LocalResult(true, if (ok) "Camera open kar diya hai, sir." else "Camera open nahi ho saka.")
+                  }
+                  if (wantsOpen && hasWord(l, "whatsapp")) return openPkgOrUrl(ctx, "com.whatsapp", "https://web.whatsapp.com", "WhatsApp")
+                  if (wantsOpen && (hasWord(l, "instagram") || hasWord(l, "insta"))) return openPkgOrUrl(ctx, "com.instagram.android", "https://www.instagram.com", "Instagram")
+                  if (wantsOpen && hasWord(l, "telegram")) return openPkgOrUrl(ctx, "org.telegram.messenger", "https://web.telegram.org", "Telegram")
+                  if (wantsOpen && hasWord(l, "spotify")) return openPkgOrUrl(ctx, "com.spotify.music", "https://open.spotify.com", "Spotify")
+                  if (wantsOpen && (hasWord(l, "gmail") || hasWord(l, "email"))) return openPkgOrUrl(ctx, "com.google.android.gm", "https://mail.google.com", "Gmail")
+                  if (wantsOpen && (hasWord(l, "maps") || hasAny(l, "google map", "open map"))) return openPkgOrUrl(ctx, "com.google.android.apps.maps", "https://maps.google.com", "Maps")
+                  if (wantsOpen && hasAny(l, "play store", "playstore")) return openPkgOrUrl(ctx, "com.android.vending", "https://play.google.com/store", "Play Store")
+                  if (wantsOpen && hasWord(l, "termux")) return openPkgOrUrl(ctx, "com.termux", "https://termux.dev", "Termux")
+                  if (wantsOpen && (hasWord(l, "pydroid") || hasAny(l, "python ide"))) return openPkgOrUrl(ctx, "ru.iiec.pydroid3", "https://www.online-python.com", "Pydroid 3")
+                  if (wantsOpen && (hasWord(l, "calculator") || hasWord(l, "calc"))) return LocalResult(true, if (tryStart(ctx, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALCULATOR))) "Calculator open kar diya hai." else "Calculator nahi mila.")
+                  if (wantsOpen && hasWord(l, "calendar")) return LocalResult(true, if (tryStart(ctx, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR))) "Calendar open kar diya hai." else "Calendar nahi mila.")
+                  if (wantsOpen && hasWord(l, "clock")) return LocalResult(true, if (tryStart(ctx, Intent(AlarmClock.ACTION_SHOW_ALARMS))) "Clock open kar diya hai." else "Clock nahi mila.")
+                  if (wantsOpen && hasAny(l, "wifi setting", "open wifi", "wifi")) return LocalResult(true, if (tryStart(ctx, Intent(Settings.ACTION_WIFI_SETTINGS))) "Wi-Fi settings open kar di hai." else "Settings error.")
+                  if (wantsOpen && hasAny(l, "bluetooth setting", "open bluetooth", "bluetooth")) return LocalResult(true, if (tryStart(ctx, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))) "Bluetooth settings open kar di hai." else "Settings error.")
+                  if (wantsOpen && (hasWord(l, "settings") || hasWord(l, "setting"))) return LocalResult(true, if (tryStart(ctx, Intent(Settings.ACTION_SETTINGS))) "Settings open kar di hai." else "Settings error.")
+
+                  // Generic open <installed app>
+                  if (l.startsWith("open ")) {
+                      val query = l.removePrefix("open ").trim()
+                      if (query.isNotBlank()) {
+                          val pm = ctx.packageManager
+                          val match = pm.getInstalledApplications(0).firstOrNull {
+                              pm.getApplicationLabel(it).toString().lowercase(Locale.US).contains(query)
+                          }
+                          if (match != null && tryLaunchPkg(ctx, match.packageName)) {
+                              return LocalResult(true, "${pm.getApplicationLabel(match)} open kar raha hoon, sir.")
+                          }
+                      }
+                  }
+
+                  // Phone controls
+                  if (hasWord(l, "time") || hasWord(l, "samay") || hasAny(l, "kitne baje")) return LocalResult(true, "Abhi ${SimpleDateFormat("hh:mm a", Locale.US).format(Date())} baj rahe hain, sir.")
+                  if (hasWord(l, "date") || hasWord(l, "tarikh")) return LocalResult(true, "Aaj ${SimpleDateFormat("EEEE, dd MMMM yyyy", Locale.US).format(Date())} hai, sir.")
+                  if (hasWord(l, "battery")) {
+                      val i = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                      val lvl = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                      val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+                      return LocalResult(true, "Battery level ${if (lvl >= 0) (lvl * 100 / scale) else 0} percent hai, sir.")
+                  }
+                  if (hasWord(l, "flashlight") || hasWord(l, "torch") || hasAny(l, "flash light")) return LocalResult(true, toggleTorch(ctx, !hasWord(l, "off") && !hasWord(l, "band")))
+                  if (hasAny(l, "volume up", "awaaz badhao", "sound up")) return LocalResult(true, adjustVolume(ctx, 1))
+                  if (hasAny(l, "volume down", "awaaz kam", "sound down")) return LocalResult(true, adjustVolume(ctx, -1))
+                  if (hasWord(l, "unmute") || hasAny(l, "normal mode", "sound on")) return LocalResult(true, setSilent(ctx, false))
+                  if (hasWord(l, "mute") || hasWord(l, "silent")) return LocalResult(true, setSilent(ctx, true))
+                  if (l.contains("study mode") || l.contains("pomodoro")) {
+                      val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                      am.ringerMode = AudioManager.RINGER_MODE_VIBRATE
+                      tryStart(ctx, Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, 1500).putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvis Study Mode").putExtra(AlarmClock.EXTRA_SKIP_UI, true))
+                      return LocalResult(true, "Study Mode ON: phone vibrate par hai aur 25 min timer start ho gaya, sir.")
+                  }
+
+                  // Cyber / CS / Class 11 offline tools
+                  if (l.startsWith("sha256 ")) return LocalResult(true, "SHA-256: " + MessageDigest.getInstance("SHA-256").digest(cmd.substringAfter(" ").trim().toByteArray()).joinToString("") { "%02x".format(it) })
+                  if (l.startsWith("identify hash ")) return LocalResult(true, identifyHash(cmd.substringAfter("identify hash ").trim()))
+                  if (l.startsWith("caesar ")) {
+                      val t = cmd.substringAfter(" ").trim()
+                      return LocalResult(true, "Caesar +3: " + t.map { c -> when (c) { in 'a'..'z' -> 'a' + (c - 'a' + 3) % 26; in 'A'..'Z' -> 'A' + (c - 'A' + 3) % 26; else -> c } }.joinToString(""))
+                  }
+                  if (l.startsWith("convert base ")) return LocalResult(true, convertBase(cmd.substringAfter("convert base ").trim()))
+                  if (l.startsWith("check url ")) return LocalResult(true, checkUrl(cmd.substringAfter("check url ").trim()))
+                  if (l.contains("passphrase")) return LocalResult(true, genPassphrase())
+                  if (l.contains("owasp")) return LocalResult(true, "OWASP Top 10: A01 Access Control, A02 Crypto Failures, A03 Injection, A04 Insecure Design, A05 Misconfig, A06 Vuln Components, A07 Auth Failures, A08 Integrity, A09 Logging, A10 SSRF.")
+                  if (l.startsWith("formula ")) return LocalResult(true, lookupFormula(cmd.substringAfter(" ").trim()))
+
+                  return LocalResult(false)
+              }
+
+              private fun hasAny(text: String, vararg keys: String): Boolean = keys.any { text.contains(it) }
+              private fun hasWord(text: String, word: String): Boolean = Regex("\\b${Regex.escape(word)}\\b").containsMatchIn(text)
+              private fun tryStart(ctx: Context, i: Intent): Boolean = try { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i); true } catch (_: Exception) { false }
+              private fun tryLaunchPkg(ctx: Context, pkg: String): Boolean = try { val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false; i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ctx.startActivity(i); true } catch (_: Exception) { false }
+              private fun openUrl(ctx: Context, url: String): Boolean = tryStart(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+              private fun openPkgOrUrl(ctx: Context, pkg: String, url: String, name: String): LocalResult = LocalResult(true, if (tryLaunchPkg(ctx, pkg) || openUrl(ctx, url)) "$name open kar diya hai, sir." else "$name open nahi ho saka.")
+              private fun openPkgOrIntent(ctx: Context, pkg: String, fallback: Intent, name: String): LocalResult = LocalResult(true, if (tryLaunchPkg(ctx, pkg) || tryStart(ctx, fallback)) "$name open kar diya hai, sir." else "$name open nahi ho saka.")
+              private fun toggleTorch(ctx: Context, on: Boolean): String = try { val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager; val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: return "Flashlight nahi mili."; cm.setTorchMode(id, on); if (on) "Flashlight ON kar di hai." else "Flashlight OFF kar di hai." } catch (_: Exception) { "Flashlight access error." }
+              private fun adjustVolume(ctx: Context, dir: Int): String { val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager; am.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (dir > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); return if (dir > 0) "Volume badha diya." else "Volume kam kar diya." }
+              private fun setSilent(ctx: Context, silent: Boolean): String = try { val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager; am.ringerMode = if (silent) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL; if (silent) "Phone vibrate mode par hai." else "Phone normal sound par hai." } catch (_: Exception) { "DND permission chahiye." }
+              private fun identifyHash(h: String): String = when { h.startsWith("\$2") -> "bcrypt (Strong)"; h.length == 32 -> "MD5/NTLM (Weak)"; h.length == 40 -> "SHA-1 (Deprecated)"; h.length == 64 -> "SHA-256 (Strong)"; h.length == 128 -> "SHA-512 (Very Strong)"; else -> "Unknown length ${h.length}" }
+              private fun convertBase(raw: String): String { val n = when { raw.startsWith("0x", true) -> raw.drop(2).toLongOrNull(16); raw.startsWith("0b", true) -> raw.drop(2).toLongOrNull(2); else -> raw.toLongOrNull(10) } ?: return "Example: convert base 65"; return "DEC: $n | BIN: 0b${n.toString(2)} | HEX: 0x${n.toString(16).uppercase()} | OCT: 0o${n.toString(8)}" }
+              private fun checkUrl(url: String): String { val l = url.lowercase(Locale.US); val f = mutableListOf<String>(); if (l.startsWith("http://")) f.add("HTTP"); if (l.contains("@")) f.add("@ spoof"); if (listOf("verify", "login-now", "urgent", "kyc").any { l.contains(it) }) f.add("Lure keyword"); return if (f.isEmpty()) "No static red flags." else "Red flags: ${f.joinToString(", ")}" }
+              private fun genPassphrase(): String { val w = listOf("photon", "cipher", "matrix", "cobalt", "kernel", "socket", "python", "vector", "orbit", "shield"); val r = SecureRandom(); val p = (1..4).joinToString("-") { w[r.nextInt(w.size)] } + "-${r.nextInt(90) + 10}"; return "Passphrase: $p (~${(p.length * log2(40.0)).toInt()} bits)" }
+              private fun lookupFormula(q: String): String { val l = q.lowercase(Locale.US); return when { l.contains("escape") -> "v_e = sqrt(2GM/R) ≈ 11.2 km/s"; l.contains("kinetic") -> "KE = 1/2 m v^2"; l.contains("potential") -> "PE = mgh"; l.contains("ohm") -> "V = I * R"; l.contains("newton") -> "F = m * a"; l.contains("molar") -> "M = n / V(L)"; l.contains("gas") -> "PV = nRT"; l.contains("trig") -> "sin^2(θ) + cos^2(θ) = 1"; l.contains("quad") -> "x = (-b ± sqrt(b^2 - 4ac)) / 2a"; l.contains("morgan") -> "not(A and B) = (not A) or (not B)"; else -> "escape velocity, kinetic energy, potential, ohm, newton, molarity, gas, trig, quad, de morgan" } }
+              private fun convertUnit(raw: String): String? {
+                  val m = Regex("(\\d+(?:\\.\\d+)?)\\s*([a-z]+)\\s+to\\s+([a-z]+)").find(raw) ?: return null
+                  val v = m.groupValues[1].toDoubleOrNull() ?: return null
+                  val from = m.groupValues[2]; val to = m.groupValues[3]
+                  return when ("$from->$to") {
+                      "km->miles", "km->mi" -> "$v km = ${"%.2f".format(v * 0.621371)} miles"
+                      "miles->km", "mi->km" -> "$v miles = ${"%.2f".format(v * 1.60934)} km"
+                      "c->f" -> "$v°C = ${"%.2f".format((v * 9 / 5) + 32)}°F"
+                      "f->c" -> "$v°F = ${"%.2f".format((v - 32) * 5 / 9)}°C"
+                      "kg->lb", "kg->lbs", "kg->pounds" -> "$v kg = ${"%.2f".format(v * 2.20462)} lbs"
+                      "gb->mb" -> "$v GB = ${"%.0f".format(v * 1024)} MB"
+                      else -> null
+                  }
+              }
+              private fun safeCalc(raw: String): String {
+                  val pct = Regex("(\\d+(?:\\.\\d+)?)\\s*%\\s*of\\s*(\\d+(?:\\.\\d+)?)", RegexOption.IGNORE_CASE).find(raw)
+                  if (pct != null) {
+                      val p = pct.groupValues[1].toDoubleOrNull() ?: 0.0
+                      val n = pct.groupValues[2].toDoubleOrNull() ?: 0.0
+                      return "$p% of $n = ${"%.2f".format((p / 100.0) * n)}"
+                  }
+                  val s = raw.replace(" ", "").replace("x", "*").replace("X", "*")
+                  if (s.isEmpty() || !s.all { it in "0123456789.+-*/()" }) return "Example: calculate (125 * 4) + 80"
+                  return try {
+                      var pos = 0
+                      fun parseExpr(): Double {
+                          var res = parseTerm()
+                          while (pos < s.length && (s[pos] == '+' || s[pos] == '-')) {
+                              val op = s[pos++]; val rhs = parseTerm()
+                              res = if (op == '+') res + rhs else res - rhs
+                          }
+                          return res
+                      }
+                      fun parseTerm(): Double {
+                          var res = parseFactor()
+                          while (pos < s.length && (s[pos] == '*' || s[pos] == '/')) {
+                              val op = s[pos++]; val rhs = parseFactor()
+                              res = if (op == '*') res * rhs else if (rhs != 0.0) res / rhs else Double.NaN
+                          }
+                          return res
+                      }
+                      fun parseFactor(): Double {
+                          if (pos < s.length && s[pos] == '(') { pos++; val v = parseExpr(); if (pos < s.length && s[pos] == ')') pos++; return v }
+                          val start = pos
+                          if (pos < s.length && (s[pos] == '+' || s[pos] == '-')) pos++
+                          while (pos < s.length && (s[pos].isDigit() || s[pos] == '.')) pos++
+                          return s.substring(start, pos).toDouble()
+                      }
+                      val ans = parseExpr()
+                      if (ans.isNaN() || ans.isInfinite()) "Division by zero error." else "Result: ${if (ans == ans.toLong().toDouble()) ans.toLong().toString() else "%.4f".format(ans)}"
+                  } catch (_: Exception) { "Invalid math expression." }
+              }
+          }
+          KT_EOF
+
+          cat << 'KT_EOF' > app/src/main/java/com/gaurav/jarvis/JarviesAiClient.kt
+          package com.gaurav.jarvis
+
+          import android.content.SharedPreferences
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.io.BufferedReader
+          import java.io.InputStreamReader
+          import java.io.OutputStreamWriter
+          import java.net.HttpURLConnection
+          import java.net.URL
+
+          data class AiReply(val provider: String, val text: String)
+
+          object JarviesAiClient {
+              private fun systemPrompt(mode: String): String {
+                  val owner = "Always address the user simply as ${JarvisMarkViiConfig.USER_NAME} in normal conversation. Never repeat the surname Goswami every time. ONLY if explicitly asked who your owner is or who created/made you, reply: Mujhe ${JarvisMarkViiConfig.OWNER_NAME} ne banaya hai."
+                  return when (mode) {
+                      "Python" -> "You are GAURAV JARVIS MARK VII, a calm Indian male Python mentor. $owner Reply in concise Hinglish with clean Python 3 examples."
+                      "Cyber" -> "You are GAURAV JARVIS MARK VII, an ethical defensive cybersecurity tutor. $owner Defensive concepts only, concise Hinglish."
+                      "Class 11" -> "You are GAURAV JARVIS MARK VII, a Class 11th NCERT/CBSE tutor. $owner Concise step-by-step Hinglish."
+                      "General" -> "You are GAURAV JARVIS MARK VII, a concise Indian male personal AI assistant speaking natural Hinglish. $owner"
+                      else -> "You are GAURAV JARVIS MARK VII, a calm, deep, intelligent Indian male butler AI. $owner Reply concisely in Hinglish suited for voice playback."
+                  }
+              }
+
+              fun ask(prefs: SharedPreferences, prompt: String, mode: String): AiReply {
+                  val preferred = prefs.getString(JarvisMarkViiConfig.KEY_AI_PROVIDER, "Auto") ?: "Auto"
+                  val gKey = prefs.getString(JarvisMarkViiConfig.KEY_GEMINI, "")?.trim().orEmpty()
+                  val grKey = prefs.getString(JarvisMarkViiConfig.KEY_GROQ, "")?.trim().orEmpty()
+                  val oKey = prefs.getString(JarvisMarkViiConfig.KEY_OPENAI, "")?.trim().orEmpty()
+                  val orKey = prefs.getString(JarvisMarkViiConfig.KEY_OPENROUTER, "")?.trim().orEmpty()
+                  val dsKey = prefs.getString(JarvisMarkViiConfig.KEY_DEEPSEEK, "")?.trim().orEmpty()
+                  val miKey = prefs.getString(JarvisMarkViiConfig.KEY_MISTRAL, "")?.trim().orEmpty()
+                  val pxKey = prefs.getString(JarvisMarkViiConfig.KEY_PERPLEXITY, "")?.trim().orEmpty()
+                  val clKey = prefs.getString(JarvisMarkViiConfig.KEY_CLAUDE, "")?.trim().orEmpty()
+                  val sys = systemPrompt(mode)
+
+                  val chain = mutableListOf<Pair<String, () -> String>>()
+                  fun add(name: String, key: String, fn: () -> String) { if (key.isNotBlank()) chain.add(name to fn) }
+                  val baseOrder = listOf("Gemini", "Groq", "OpenAI", "DeepSeek", "Claude", "Mistral", "Perplexity", "OpenRouter")
+                  val order = if (preferred != "Auto" && preferred in baseOrder) listOf(preferred) + baseOrder.filter { it != preferred } else baseOrder
+                  for (p in order) when (p) {
+                      "Gemini" -> add("Gemini", gKey) { callGemini(gKey, sys, prompt) }
+                      "Groq" -> add("Groq", grKey) { callOpenAiCompat("https://api.groq.com/openai/v1/chat/completions", grKey, "llama-3.3-70b-versatile", sys, prompt) }
+                      "OpenAI" -> add("OpenAI", oKey) { callOpenAiCompat("https://api.openai.com/v1/chat/completions", oKey, "gpt-4o-mini", sys, prompt) }
+                      "DeepSeek" -> add("DeepSeek", dsKey) { callOpenAiCompat("https://api.deepseek.com/chat/completions", dsKey, "deepseek-chat", sys, prompt) }
+                      "Mistral" -> add("Mistral", miKey) { callOpenAiCompat("https://api.mistral.ai/v1/chat/completions", miKey, "mistral-small-latest", sys, prompt) }
+                      "Perplexity" -> add("Perplexity", pxKey) { callOpenAiCompat("https://api.perplexity.ai/chat/completions", pxKey, "sonar", sys, prompt) }
+                      "OpenRouter" -> add("OpenRouter", orKey) { callOpenAiCompat("https://openrouter.ai/api/v1/chat/completions", orKey, "meta-llama/llama-3.3-70b-instruct:free", sys, prompt) }
+                      "Claude" -> add("Claude", clKey) { callClaude(clKey, sys, prompt) }
+                  }
+                  if (chain.isEmpty()) return AiReply("Setup", "Live AI chat ke liye AI Keys button mein koi bhi key save karein: Gemini, Groq, OpenAI, DeepSeek, Claude, Mistral, Perplexity ya OpenRouter (phone par local save hoti hai).")
+                  val errs = mutableListOf<String>()
+                  for ((name, fn) in chain) {
+                      try { val t = fn().trim(); if (t.isNotBlank()) return AiReply(name, t) } catch (e: Exception) { errs.add("$name: ${e.message}") }
+                  }
+                  return AiReply("Error", "AI providers failed: ${errs.joinToString(" | ")}")
+              }
+
+              private fun callGemini(apiKey: String, sys: String, prompt: String): String {
+                  val body = JSONObject().apply {
+                      put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sys))))
+                      put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+                  }.toString()
+                  val resp = postJson("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey", body, emptyMap())
+                  return JSONObject(resp).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+              }
+
+              private fun callClaude(apiKey: String, sys: String, prompt: String): String {
+                  val body = JSONObject().apply {
+                      put("model", "claude-3-5-haiku-latest")
+                      put("max_tokens", 1024)
+                      put("system", sys)
+                      put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+                  }.toString()
+                  val resp = postJson("https://api.anthropic.com/v1/messages", body, mapOf("x-api-key" to apiKey, "anthropic-version" to "2023-06-01"))
+                  return JSONObject(resp).getJSONArray("content").getJSONObject(0).getString("text")
+              }
+
+              private fun callOpenAiCompat(url: String, apiKey: String, model: String, sys: String, prompt: String): String {
+                  val body = JSONObject().apply {
+                      put("model", model)
+                      put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", sys)).put(JSONObject().put("role", "user").put("content", prompt)))
+                      put("temperature", 0.6)
+                  }.toString()
+                  val resp = postJson(url, body, mapOf("Authorization" to "Bearer $apiKey"))
+                  return JSONObject(resp).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+              }
+
+              fun askVision(prefs: SharedPreferences, base64Jpeg: String, question: String, mode: String): AiReply {
+                  val gKey = prefs.getString(JarvisMarkViiConfig.KEY_GEMINI, "")?.trim().orEmpty()
+                  val oKey = prefs.getString(JarvisMarkViiConfig.KEY_OPENAI, "")?.trim().orEmpty()
+                  val clKey = prefs.getString(JarvisMarkViiConfig.KEY_CLAUDE, "")?.trim().orEmpty()
+                  val prompt = if (question.isNotBlank()) question else "Solve this homework or textbook question step-by-step in simple Hinglish. Show formula, calculation, and final answer."
+                  val sys = systemPrompt(mode)
+                  val errs = mutableListOf<String>()
+                  if (gKey.isNotBlank()) {
+                      try {
+                          val parts = JSONArray()
+                              .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", base64Jpeg)))
+                              .put(JSONObject().put("text", prompt))
+                          val body = JSONObject().apply {
+                              put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sys))))
+                              put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
+                          }.toString()
+                          val resp = postJson("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$gKey", body, emptyMap())
+                          val txt = JSONObject(resp).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+                          if (txt.isNotBlank()) return AiReply("Gemini Vision", txt)
+                      } catch (e: Exception) { errs.add("Gemini: ${e.message}") }
+                  }
+                  if (oKey.isNotBlank()) {
+                      try {
+                          val content = JSONArray()
+                              .put(JSONObject().put("type", "text").put("text", prompt))
+                              .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$base64Jpeg")))
+                          val body = JSONObject().apply {
+                              put("model", "gpt-4o-mini")
+                              put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", sys)).put(JSONObject().put("role", "user").put("content", content)))
+                          }.toString()
+                          val resp = postJson("https://api.openai.com/v1/chat/completions", body, mapOf("Authorization" to "Bearer $oKey"))
+                          val txt = JSONObject(resp).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+                          if (txt.isNotBlank()) return AiReply("OpenAI Vision", txt)
+                      } catch (e: Exception) { errs.add("OpenAI: ${e.message}") }
+                  }
+                  if (clKey.isNotBlank()) {
+                      try {
+                          val content = JSONArray()
+                              .put(JSONObject().put("type", "image").put("source", JSONObject().put("type", "base64").put("media_type", "image/jpeg").put("data", base64Jpeg)))
+                              .put(JSONObject().put("type", "text").put("text", prompt))
+                          val body = JSONObject().apply {
+                              put("model", "claude-3-5-haiku-latest")
+                              put("max_tokens", 1024)
+                              put("system", sys)
+                              put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+                          }.toString()
+                          val resp = postJson("https://api.anthropic.com/v1/messages", body, mapOf("x-api-key" to clKey, "anthropic-version" to "2023-06-01"))
+                          val txt = JSONObject(resp).getJSONArray("content").getJSONObject(0).getString("text")
+                          if (txt.isNotBlank()) return AiReply("Claude Vision", txt)
+                      } catch (e: Exception) { errs.add("Claude: ${e.message}") }
+                  }
+                  if (errs.isEmpty()) return AiReply("Setup", "Camera OCR Homework Solver ke liye AI Keys mein Gemini, OpenAI ya Claude key save karein.")
+                  return AiReply("Error", "Vision AI failed: ${errs.joinToString(" | ")}")
+              }
+
+              private fun postJson(endpoint: String, payload: String, headers: Map<String, String>): String {
+                  val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                      requestMethod = "POST"; connectTimeout = 15000; readTimeout = 25000; doOutput = true
+                      setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                      headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                  }
+                  OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload); it.flush() }
+                  val code = conn.responseCode
+                  val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                  val text = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { r -> r.readText() } } ?: ""
+                  conn.disconnect()
+                  if (code !in 200..299) throw RuntimeException("HTTP $code")
+                  return text
+              }
+          }
+          KT_EOF
+
+          cat << 'KT_EOF' > app/src/main/java/com/gaurav/jarvis/JarvisMarkViiService.kt
+          package com.gaurav.jarvis
+
+          import android.Manifest
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.Context
+          import android.content.Intent
+          import android.content.SharedPreferences
+          import android.content.pm.PackageManager
+          import android.content.pm.ServiceInfo
+          import android.graphics.drawable.Icon
+          import android.os.Build
+          import android.os.Handler
+          import android.os.IBinder
+          import android.os.Looper
+          import android.os.PowerManager
+          import android.speech.tts.TextToSpeech
+          import android.speech.tts.UtteranceProgressListener
+          import androidx.core.content.ContextCompat
+          import java.util.Locale
+          import kotlin.concurrent.thread
+
+          data class MarkViiSnapshot(
+              val isServiceRunning: Boolean = false,
+              val isMicActive: Boolean = false,
+              val isMuted: Boolean = false,
+              val inConversation: Boolean = false,
+              val stateLabel: String = "STOPPED",
+              val statusText: String = "MARK VII Offline",
+              val partialText: String = "",
+              val lastError: String = "",
+              val retryCount: Int = 0
+          )
+
+          // Android 14 / 15 / 16 compliant persistent foreground microphone service using on-device Vosk.
+          class JarvisMarkViiService : Service(), TextToSpeech.OnInitListener {
+              companion object {
+                  const val CHANNEL_ID = "mark_vii_voice_channel"
+                  const val NOTIF_ID = 7000
+                  const val ACTION_START = "com.gaurav.jarvis.MARKVII_START"
+                  const val ACTION_LISTEN = "com.gaurav.jarvis.MARKVII_LISTEN"
+                  const val ACTION_MUTE = "com.gaurav.jarvis.MARKVII_MUTE"
+                  const val ACTION_STOP = "com.gaurav.jarvis.MARKVII_STOP"
+                  const val ACTION_RELOAD_CONFIG = "com.gaurav.jarvis.MARKVII_RELOAD"
+                  private const val MAX_RETRIES = 5
+
+                  @Volatile var snapshot = MarkViiSnapshot()
+                  var onSnapshot: ((MarkViiSnapshot) -> Unit)? = null
+                  var onChatMessage: ((Boolean, String, String) -> Unit)? = null
+              }
+
+              private lateinit var prefs: SharedPreferences
+              private lateinit var vosk: MarkViiVoskEngine
+              private var tts: TextToSpeech? = null
+              private var ttsReady = false
+              private var wakeLock: PowerManager.WakeLock? = null
+              private val handler = Handler(Looper.getMainLooper())
+              private var conversationUntil = 0L
+              private var isSpeaking = false
+              private var isThinking = false
+              private var isMuted = false
+              private var retryCount = 0
+
+              private val renewWakeTask = object : Runnable {
+                  override fun run() {
+                      if (snapshot.isServiceRunning && !isMuted) {
+                          acquireWakeLock()
+                          handler.postDelayed(this, 8 * 60 * 1000L)
+                      }
+                  }
+              }
+
+              private val convExpireTask = Runnable {
+                  if (snapshot.isServiceRunning && System.currentTimeMillis() >= conversationUntil) {
+                      pushState(inConversation = false, stateLabel = if (isMuted) "MUTED" else "WAKE_STANDBY", statusText = if (isMuted) "Mic Muted" else "Listening for 'Hey Jarvis'")
+                  }
+              }
+
+              private val recoveryTask = Runnable {
+                  if (snapshot.isServiceRunning && !isMuted) startVoskEngine()
+              }
+
+              override fun onCreate() {
+                  super.onCreate()
+                  prefs = JarvisMarkViiConfig.prefs(this)
+                  vosk = MarkViiVoskEngine(this)
+                  createChannel()
+                  val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                  wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JarvisMarkVII::VoiceWake").apply { setReferenceCounted(false) }
+                  tts = TextToSpeech(this, this)
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  when (intent?.action) {
+                      ACTION_STOP -> {
+                          stopEverything()
+                          stopSelf()
+                          return START_NOT_STICKY
+                      }
+                      ACTION_MUTE -> {
+                          setMuted(true)
+                          return START_STICKY
+                      }
+                      ACTION_LISTEN -> {
+                          setMuted(false)
+                          openConversationWindow()
+                          return START_STICKY
+                      }
+                      ACTION_RELOAD_CONFIG -> {
+                          vosk.setVadSaver(prefs.getBoolean(JarvisMarkViiConfig.KEY_VAD_SAVER, true))
+                          if (snapshot.isServiceRunning && !isMuted) startVoskEngine()
+                          return START_STICKY
+                      }
+                  }
+
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      pushState(isServiceRunning = false, isMicActive = false, stateLabel = "PERM_DENIED", statusText = "Microphone permission required", lastError = "Grant RECORD_AUDIO first")
+                      stopSelf()
+                      return START_NOT_STICKY
+                  }
+
+                  isMuted = prefs.getBoolean(JarvisMarkViiConfig.KEY_MUTED, false)
+                  val notif = buildNotification(if (isMuted) "MIC MUTED · Paused" else "MIC ACTIVE · Hey Jarvis", "Starting MARK VII...")
+                  try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                          startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                      } else {
+                          startForeground(NOTIF_ID, notif)
+                      }
+                  } catch (e: Exception) {
+                      pushState(isServiceRunning = false, isMicActive = false, stateLabel = "BLOCKED", statusText = "Blocked by Android OS policy", lastError = e.message ?: "Foreground mic start blocked")
+                      stopSelf()
+                      return START_NOT_STICKY
+                  }
+
+                  retryCount = 0
+                  pushState(isServiceRunning = true, isMuted = isMuted, stateLabel = if (isMuted) "MUTED" else "STARTING", statusText = if (isMuted) "Mic Muted" else "Initializing Vosk offline...")
+                  if (!isMuted) {
+                      acquireWakeLock()
+                      handler.removeCallbacks(renewWakeTask)
+                      handler.postDelayed(renewWakeTask, 8 * 60 * 1000L)
+                      startVoskEngine()
+                  }
+                  return START_STICKY
+              }
+
+              private fun setMuted(muted: Boolean) {
+                  isMuted = muted
+                  prefs.edit().putBoolean(JarvisMarkViiConfig.KEY_MUTED, muted).apply()
+                  if (muted) {
+                      handler.removeCallbacks(recoveryTask)
+                      vosk.setPaused(true)
+                      releaseWakeLock()
+                      pushState(isMicActive = false, isMuted = true, inConversation = false, stateLabel = "MUTED", statusText = "MIC MUTED · Paused (no audio read)", partialText = "")
+                  } else {
+                      acquireWakeLock()
+                      handler.removeCallbacks(renewWakeTask)
+                      handler.postDelayed(renewWakeTask, 8 * 60 * 1000L)
+                      if (!vosk.isRunning()) startVoskEngine() else vosk.setPaused(false)
+                      pushState(isMuted = false, stateLabel = "WAKE_STANDBY", statusText = "Listening offline for 'Hey Jarvis'")
+                  }
+              }
+
+              private fun startVoskEngine() {
+                  val modelId = prefs.getString(JarvisMarkViiConfig.KEY_MODEL_ID, "en-in") ?: "en-in"
+                  vosk.setVadSaver(prefs.getBoolean(JarvisMarkViiConfig.KEY_VAD_SAVER, true))
+                  if (!MarkViiVoskEngine.isModelInstalled(this, modelId)) {
+                      releaseWakeLock()
+                      pushState(isMicActive = false, stateLabel = "NO_MODEL", statusText = "Download Vosk ($modelId) model first", lastError = "Offline model not installed")
+                      return
+                  }
+                  vosk.setPaused(isSpeaking || isThinking || isMuted)
+                  vosk.start(
+                      modelId = modelId,
+                      onPartial = { p -> if (!isSpeaking && !isThinking) pushState(partialText = p) },
+                      onFinal = { text -> handler.post { handleRecognizedText(text) } },
+                      onMicState = { active ->
+                          handler.post {
+                              if (snapshot.isMicActive != active) {
+                                  pushState(isMicActive = active, stateLabel = if (active) (if (System.currentTimeMillis() < conversationUntil) "CONVERSATION" else "WAKE_STANDBY") else snapshot.stateLabel)
+                              }
+                          }
+                      },
+                      onError = { err -> handler.post { handleEngineError(err) } }
+                  )
+              }
+
+              private fun handleEngineError(err: String) {
+                  if (!snapshot.isServiceRunning || isMuted) return
+                  releaseWakeLock()
+                  if (retryCount >= MAX_RETRIES) {
+                      pushState(isMicActive = false, stateLabel = "ERROR", statusText = "Stopped after $MAX_RETRIES retries: $err", lastError = err, retryCount = retryCount)
+                      return
+                  }
+                  val delays = longArrayOf(1000L, 2000L, 4000L, 8000L, 15000L)
+                  val waitMs = delays[retryCount.coerceIn(0, delays.lastIndex)]
+                  retryCount++
+                  pushState(isMicActive = false, stateLabel = "RECOVERING", statusText = "Recovering (${retryCount}/$MAX_RETRIES) in ${waitMs / 1000}s...", lastError = err, retryCount = retryCount)
+                  handler.removeCallbacks(recoveryTask)
+                  handler.postDelayed(recoveryTask, waitMs)
+              }
+
+              private fun openConversationWindow() {
+                  val sec = prefs.getInt(JarvisMarkViiConfig.KEY_CONV_TIMEOUT, 20).coerceIn(5, 120)
+                  conversationUntil = System.currentTimeMillis() + sec * 1000L
+                  handler.removeCallbacks(convExpireTask)
+                  handler.postDelayed(convExpireTask, sec * 1000L + 200L)
+                  pushState(inConversation = true, stateLabel = "CONVERSATION", statusText = "Conversation active (${sec}s timeout)")
+              }
+
+              private fun handleRecognizedText(raw: String) {
+                  retryCount = 0
+                  val inConv = System.currentTimeMillis() < conversationUntil
+                  val afterWake = JarviesCommands.stripWakePhrase(raw)
+                  if (afterWake == null && !inConv) return
+
+                  val command = if (afterWake != null) afterWake else raw.trim()
+                  pushState(partialText = "")
+                  if (command.isBlank()) {
+                      openConversationWindow()
+                      val greet = JarviesCommands.wakeGreeting()
+                      onChatMessage?.invoke(true, raw, "")
+                      onChatMessage?.invoke(false, greet, "MARK VII Wake")
+                      launchAssistantUi()
+                      speakReply(greet)
+                      return
+                  }
+
+                  onChatMessage?.invoke(true, command, "")
+                  val local = JarviesCommands.handle(this, command)
+                  if (local.handled) {
+                      if (local.openUi || local.openHomework) launchAssistantUi(openHomework = local.openHomework)
+                      openConversationWindow()
+                      onChatMessage?.invoke(false, local.reply, "Action")
+                      speakReply(local.reply)
+                      return
+                  }
+
+                  isThinking = true
+                  vosk.setPaused(true)
+                  pushState(isMicActive = false, stateLabel = "THINKING", statusText = "Thinking...")
+                  val mode = prefs.getString(JarvisMarkViiConfig.KEY_AI_MODE, "Jarvis") ?: "Jarvis"
+                  thread {
+                      val reply = JarviesAiClient.ask(prefs, command, mode)
+                      handler.post {
+                          isThinking = false
+                          openConversationWindow()
+                          onChatMessage?.invoke(false, reply.text, reply.provider)
+                          speakReply(reply.text)
+                      }
+                  }
+              }
+
+              private fun launchAssistantUi(openHomework: Boolean = false) {
+                  try {
+                      val i = Intent(this, MainActivity::class.java).apply {
+                          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                          if (openHomework) putExtra("extra_open_homework", true)
+                      }
+                      startActivity(i)
+                  } catch (_: Exception) {}
+              }
+
+              private fun createChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val ch = NotificationChannel(CHANNEL_ID, "MARK VII Voice Assistant", NotificationManager.IMPORTANCE_LOW).apply {
+                          description = "Shows MIC ACTIVE status and Listen / Mute / Stop controls"
+                      }
+                      (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
+                  }
+              }
+
+              private fun buildNotification(title: String, body: String): Notification {
+                  val openPi = PendingIntent.getActivity(this, 10, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                  val listenPi = PendingIntent.getService(this, 11, Intent(this, JarvisMarkViiService::class.java).apply { action = ACTION_LISTEN }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                  val mutePi = PendingIntent.getService(this, 12, Intent(this, JarvisMarkViiService::class.java).apply { action = ACTION_MUTE }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                  val stopPi = PendingIntent.getService(this, 13, Intent(this, JarvisMarkViiService::class.java).apply { action = ACTION_STOP }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                  return Notification.Builder(this, CHANNEL_ID)
+                      .setContentTitle(title)
+                      .setContentText(body)
+                      .setSmallIcon(R.drawable.ic_jarvies_fg)
+                      .setContentIntent(openPi)
+                      .setOngoing(true)
+                      .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_jarvies_fg), "Listen", listenPi).build())
+                      .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_jarvies_fg), "Mute", mutePi).build())
+                      .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_jarvies_fg), "Stop", stopPi).build())
+                      .build()
+              }
+
+              private fun pushState(
+                  isServiceRunning: Boolean = snapshot.isServiceRunning,
+                  isMicActive: Boolean = snapshot.isMicActive,
+                  isMuted: Boolean = snapshot.isMuted,
+                  inConversation: Boolean = snapshot.inConversation,
+                  stateLabel: String = snapshot.stateLabel,
+                  statusText: String = snapshot.statusText,
+                  partialText: String = snapshot.partialText,
+                  lastError: String = snapshot.lastError,
+                  retryCount: Int = snapshot.retryCount
+              ) {
+                  val next = MarkViiSnapshot(isServiceRunning, isMicActive, isMuted, inConversation, stateLabel, statusText, partialText, lastError, retryCount)
+                  snapshot = next
+                  if (isServiceRunning) {
+                      val title = when {
+                          isMuted -> "MIC MUTED · MARK VII Paused"
+                          isMicActive && inConversation -> "MIC ACTIVE · Conversation Open"
+                          isMicActive -> "MIC ACTIVE · Hey Jarvis (Offline)"
+                          else -> "MARK VII · $stateLabel"
+                      }
+                      val body = if (partialText.isNotBlank()) "Heard: $partialText" else statusText
+                      (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIF_ID, buildNotification(title, body))
+                  }
+                  onSnapshot?.invoke(next)
+              }
+
+              private fun acquireWakeLock() {
+                  try { wakeLock?.acquire(10 * 60 * 1000L) } catch (_: Exception) {}
+              }
+
+              private fun releaseWakeLock() {
+                  try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
+              }
+
+              private fun applyMaleVoice() {
+                  val engine = tts ?: return
+                  val wanted = prefs.getString(JarvisMarkViiConfig.KEY_VOICE_NAME, "") ?: ""
+                  val pitch = prefs.getFloat(JarvisMarkViiConfig.KEY_VOICE_PITCH, 0.76f)
+                  val rate = prefs.getFloat(JarvisMarkViiConfig.KEY_VOICE_RATE, 0.96f)
+                  val maleTokens = listOf("male", "-ene-", "-end-", "-enc-", "-hie-", "-hid-", "-gbd-", "-rjs-", "-tpd-", "-iom-", "-sfg-", "-iol-", "wavenet-b", "wavenet-d")
+                  val femaleTokens = listOf("female", "-ena-", "-enb-", "-enf-", "-hia-", "-hib-", "-hic-", "-gba-", "-gbc-", "-tpf-", "-iob-", "wavenet-a", "wavenet-c")
+                  val voices = engine.voices?.filter { val l = it.locale.language.lowercase(Locale.US); l == "en" || l == "hi" }.orEmpty()
+                  val chosen = voices.firstOrNull { it.name == wanted }
+                      ?: voices.firstOrNull { v -> val n = v.name.lowercase(Locale.US); maleTokens.any { n.contains(it) } && femaleTokens.none { n.contains(it) } }
+                      ?: voices.firstOrNull()
+                  if (chosen != null) engine.voice = chosen
+                  engine.setPitch(pitch)
+                  engine.setSpeechRate(rate)
+              }
+
+              override fun onInit(status: Int) {
+                  if (status == TextToSpeech.SUCCESS) {
+                      tts?.setLanguage(Locale.forLanguageTag("en-IN"))
+                      applyMaleVoice()
+                      tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                          override fun onStart(utteranceId: String?) {
+                              handler.post {
+                                  isSpeaking = true
+                                  vosk.setPaused(true)
+                                  pushState(isMicActive = false, stateLabel = "SPEAKING", statusText = "Speaking...")
+                              }
+                          }
+                          override fun onDone(utteranceId: String?) { resumeAfterSpeech() }
+                          @Deprecated("Deprecated in Java")
+                          override fun onError(utteranceId: String?) { resumeAfterSpeech() }
+                      })
+                      ttsReady = true
+                  }
+              }
+
+              private fun resumeAfterSpeech() {
+                  handler.postDelayed({
+                      isSpeaking = false
+                      if (snapshot.isServiceRunning && !isMuted && !isThinking) {
+                          vosk.setPaused(false)
+                          val inConv = System.currentTimeMillis() < conversationUntil
+                          pushState(isMicActive = vosk.isRecording(), stateLabel = if (inConv) "CONVERSATION" else "WAKE_STANDBY", statusText = if (inConv) "Boliye sir (conversation open)..." else "Listening offline for 'Hey Jarvis'")
+                      }
+                  }, 350L)
+              }
+
+              private fun speakReply(text: String) {
+                  if (!ttsReady) return
+                  isSpeaking = true
+                  vosk.setPaused(true)
+                  val clean = text.replace(Regex("[*`#]+"), "").take(450)
+                  applyMaleVoice()
+                  val q = tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "mark_vii_utt")
+                  if (q != TextToSpeech.SUCCESS) resumeAfterSpeech()
+              }
+
+              private fun stopEverything() {
+                  handler.removeCallbacksAndMessages(null)
+                  vosk.stop()
+                  releaseWakeLock()
+                  snapshot = MarkViiSnapshot(isServiceRunning = false, isMicActive = false, stateLabel = "STOPPED", statusText = "MARK VII Stopped")
+                  onSnapshot?.invoke(snapshot)
+              }
+
+              override fun onDestroy() {
+                  stopEverything()
+                  tts?.stop(); tts?.shutdown()
+                  super.onDestroy()
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+          }
+          KT_EOF
+
+          cat << 'KT_EOF' > app/src/main/java/com/gaurav/jarvis/MainActivity.kt
+          package com.gaurav.jarvis
+
+          import android.Manifest
+          import android.app.role.RoleManager
+          import android.content.Intent
+          import android.content.SharedPreferences
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.PowerManager
+          import android.provider.Settings
+          import android.speech.RecognizerIntent
+          import android.speech.tts.TextToSpeech
+          import android.speech.tts.Voice
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.foundation.BorderStroke
+          import androidx.compose.foundation.Image
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.clickable
+          import androidx.compose.foundation.horizontalScroll
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.LazyColumn
+          import androidx.compose.foundation.lazy.items
+          import androidx.compose.foundation.lazy.rememberLazyListState
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.res.painterResource
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.text.input.PasswordVisualTransformation
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.core.content.ContextCompat
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
+          import android.util.Base64
+          import java.io.ByteArrayOutputStream
+          import java.util.Locale
+          import kotlin.concurrent.thread
+
+          data class ChatMsg(val isUser: Boolean, val text: String, val badge: String = "")
+
+          class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
+              private lateinit var prefs: SharedPreferences
+              private var tts: TextToSpeech? = null
+              private var ttsReady = false
+              private var hasGreeted = false
+
+              private var snap by mutableStateOf(JarvisMarkViiService.snapshot)
+              private var selectedModelId by mutableStateOf("en-in")
+              private var convTimeoutSec by mutableStateOf(20)
+              private var vadSaver by mutableStateOf(true)
+              private var activeMode by mutableStateOf("Jarvis")
+              private var input by mutableStateOf("")
+              private var downloadPct by mutableStateOf(0)
+              private var downloadLabel by mutableStateOf("")
+              private var isDownloading by mutableStateOf(false)
+              private var isIgnoringBattery by mutableStateOf(false)
+              private var availableVoices by mutableStateOf<List<Voice>>(emptyList())
+              private var selectedVoiceName by mutableStateOf("")
+              private var voicePitch by mutableStateOf(0.76f)
+              private var voiceRate by mutableStateOf(0.96f)
+              private var showVoskDialog by mutableStateOf(false)
+              private var showDozeDialog by mutableStateOf(false)
+              private var showAiDialog by mutableStateOf(false)
+              private var showVoiceDialog by mutableStateOf(false)
+              private var showNotifDialog by mutableStateOf(false)
+              private var showHomeworkDialog by mutableStateOf(false)
+              private var waInbox by mutableStateOf(JarvisNotificationListener.getAll())
+              private var notifAccessOn by mutableStateOf(false)
+              private var hwSolving by mutableStateOf(false)
+              private var hwPrompt by mutableStateOf("Solve this question step-by-step in simple Hinglish.")
+              private var messages by mutableStateOf(
+                  listOf(
+                      ChatMsg(
+                          false,
+                          "${JarviesCommands.timeGreeting()}! Yes ${JarvisMarkViiConfig.USER_NAME} sir, boliye main aapki kya help karoon? (MARK VIII v8.0: Vosk offline wake, 8 AI, Smart Routines, WhatsApp Reader + Reply, Camera Homework Solver.)",
+                          "MARK VIII"
+                      )
+                  )
+              )
+
+              private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+                  if (res[Manifest.permission.RECORD_AUDIO] == true) {
+                      messages = messages + ChatMsg(false, "Microphone permission granted! Ab Vosk model download karein aur Start/Listen dabayein.", "Permission")
+                  }
+              }
+              private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+              private val speechOnceLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+                  if (res.resultCode == RESULT_OK) {
+                      val spoken = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                      if (!spoken.isNullOrBlank()) processLocalOrAi(spoken)
+                  }
+              }
+              private val cameraPreviewLauncher = registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+                  if (bmp != null) solveHomeworkBitmap(bmp)
+              }
+              private val galleryImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                  if (uri != null) {
+                      try {
+                          contentResolver.openInputStream(uri)?.use { stream ->
+                              val bmp = BitmapFactory.decodeStream(stream)
+                              if (bmp != null) solveHomeworkBitmap(bmp)
+                          }
+                      } catch (e: Exception) {
+                          messages = messages + ChatMsg(false, "Image load nahi ho saki: ${e.message}", "Homework")
+                      }
+                  }
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  prefs = JarvisMarkViiConfig.prefs(this)
+                  selectedModelId = prefs.getString(JarvisMarkViiConfig.KEY_MODEL_ID, "en-in") ?: "en-in"
+                  convTimeoutSec = prefs.getInt(JarvisMarkViiConfig.KEY_CONV_TIMEOUT, 20)
+                  vadSaver = prefs.getBoolean(JarvisMarkViiConfig.KEY_VAD_SAVER, true)
+                  activeMode = prefs.getString(JarvisMarkViiConfig.KEY_AI_MODE, "Jarvis") ?: "Jarvis"
+                  selectedVoiceName = prefs.getString(JarvisMarkViiConfig.KEY_VOICE_NAME, "") ?: ""
+                  voicePitch = prefs.getFloat(JarvisMarkViiConfig.KEY_VOICE_PITCH, 0.76f)
+                  voiceRate = prefs.getFloat(JarvisMarkViiConfig.KEY_VOICE_RATE, 0.96f)
+                  refreshBatteryFlag()
+                  tts = TextToSpeech(this, this)
+                  attachServiceCallbacks()
+
+                  setContent {
+                      val bg = Color(0xFF060D19)
+                      val card = Color(0xFF0B172A)
+                      val elevated = Color(0xFF10213B)
+                      val border = Color(0xFF173458)
+                      val cyan = Color(0xFF22D3EE)
+                      val textMain = Color(0xFFE6F4FF)
+                      val textSub = Color(0xFF93B4D4)
+                      val listState = rememberLazyListState()
+                      LaunchedEffect(messages.size) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1) }
+
+                      MaterialTheme(colorScheme = darkColorScheme(primary = cyan, background = bg, surface = card)) {
+                          Column(modifier = Modifier.fillMaxSize().background(bg).systemBarsPadding().imePadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                              // Header with user exact icon
+                              Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                      Image(painter = painterResource(id = R.drawable.jarvies_icon), contentDescription = "Jarvis Icon", modifier = Modifier.size(38.dp).clip(CircleShape).background(elevated))
+                                      Column {
+                                          Text("JARVIS MARK VIII", color = textMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                          Text(snap.stateLabel, color = if (snap.isMicActive) Color(0xFFF87171) else cyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                      }
+                                  }
+                                  Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                      Pill("AI Keys", card, border, cyan) { showAiDialog = true }
+                                      Pill("Voice", card, border, textMain) { showVoiceDialog = true }
+                                      Pill("OS AI", card, border, textSub) { requestAssistantRole() }
+                                  }
+                              }
+
+                              // Visible MIC ACTIVE Privacy & Control Panel
+                              Surface(
+                                  color = if (snap.isMicActive) Color(0xFF2B1218) else card,
+                                  shape = RoundedCornerShape(10.dp),
+                                  border = BorderStroke(1.dp, if (snap.isMicActive) Color(0xFFEF4444) else border),
+                                  modifier = Modifier.fillMaxWidth()
+                              ) {
+                                  Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                              Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(if (snap.isMicActive) Color(0xFFEF4444) else if (snap.isMuted) Color(0xFFF59E0B) else Color(0xFF64748B)))
+                                              Text(
+                                                  if (snap.isMicActive) "MIC ACTIVE · On-Device Vosk" else if (snap.isMuted) "MIC MUTED · Zero Audio Read" else "MIC OFF · Standby",
+                                                  color = if (snap.isMicActive) Color(0xFFFCA5A5) else textMain,
+                                                  fontSize = 11.sp,
+                                                  fontWeight = FontWeight.Bold
+                                              )
+                                          }
+                                          Text(if (MarkViiVoskEngine.isModelInstalled(this@MainActivity, selectedModelId)) selectedModelId.uppercase() else "NO MODEL", color = if (MarkViiVoskEngine.isModelInstalled(this@MainActivity, selectedModelId)) Color(0xFF34D399) else Color(0xFFFBBF24), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                      }
+                                      Text(snap.statusText, color = textSub, fontSize = 11.sp)
+                                      if (snap.partialText.isNotBlank()) Text("Heard: \"${snap.partialText}\"", color = textMain, fontSize = 11.sp)
+                                      Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                          Pill(if (!snap.isServiceRunning) "Start 24/7" else "Listen", if (!snap.isMuted && snap.isServiceRunning) Color(0xFF065F46) else cyan, cyan, if (!snap.isMuted && snap.isServiceRunning) Color(0xFFD1FAE5) else Color(0xFF04101C)) { startOrListen() }
+                                          Pill(if (snap.isMuted) "Unmute" else "Mute", card, border, Color(0xFFFBBF24)) { sendServiceAction(if (snap.isMuted) JarvisMarkViiService.ACTION_LISTEN else JarvisMarkViiService.ACTION_MUTE) }
+                                          Pill("Stop", card, border, Color(0xFFF87171)) { sendServiceAction(JarvisMarkViiService.ACTION_STOP) }
+                                          Pill("WA/SMS (${waInbox.size})", card, border, Color(0xFF34D399)) { refreshNotifState(); showNotifDialog = true }
+                                          Pill("Solve HW", card, border, cyan) { showHomeworkDialog = true }
+                                          Pill("Vosk Model", card, border, cyan) { showVoskDialog = true }
+                                          Pill("Doze / Bat", card, border, if (isIgnoringBattery) Color(0xFF34D399) else Color(0xFFFBBF24)) { refreshBatteryFlag(); showDozeDialog = true }
+                                      }
+                                  }
+                              }
+
+                              // AI Mode Strip
+                              Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                  listOf("Jarvis", "Python", "Cyber", "Class 11", "General").forEach { mode ->
+                                      val active = activeMode == mode
+                                      Pill(mode, if (active) elevated else card, if (active) cyan else border, if (active) cyan else textSub) { activeMode = mode; prefs.edit().putString(JarvisMarkViiConfig.KEY_AI_MODE, mode).apply() }
+                                  }
+                              }
+
+                              // Chat Messages
+                              LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                  items(messages) { msg ->
+                                      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (msg.isUser) Arrangement.End else Arrangement.Start) {
+                                          Surface(color = if (msg.isUser) elevated else card, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, if (msg.isUser) cyan.copy(alpha = 0.45f) else border), modifier = Modifier.widthIn(max = 310.dp)) {
+                                              Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                  if (!msg.isUser && msg.badge.isNotBlank()) Text(msg.badge, color = cyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                                  Text(msg.text, color = textMain, fontSize = 13.sp, lineHeight = 19.sp)
+                                              }
+                                          }
+                                      }
+                                  }
+                              }
+
+                              // Input + quick one-shot voice button
+                              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                  OutlinedTextField(
+                                      value = input, onValueChange = { input = it },
+                                      placeholder = { Text("Speak Hey Jarvis or type...", color = textSub, fontSize = 12.sp) },
+                                      singleLine = true, shape = RoundedCornerShape(10.dp),
+                                      colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = cyan, unfocusedBorderColor = border, focusedTextColor = textMain, unfocusedTextColor = textMain, focusedContainerColor = card, unfocusedContainerColor = card),
+                                      modifier = Modifier.weight(1f)
+                                  )
+                                  Button(
+                                      onClick = { if (input.isBlank()) launchSpeechOnce() else { val q = input.trim(); input = ""; processLocalOrAi(q) } },
+                                      colors = ButtonDefaults.buttonColors(containerColor = cyan, contentColor = Color(0xFF04101C)),
+                                      shape = RoundedCornerShape(10.dp), modifier = Modifier.height(52.dp)
+                                  ) { Text(if (input.isBlank()) "Mic" else "Send", fontWeight = FontWeight.SemiBold) }
+                              }
+                          }
+
+                          if (showVoskDialog) VoskModelDialog { showVoskDialog = false }
+                          if (showDozeDialog) DozeInfoDialog { showDozeDialog = false }
+                          if (showAiDialog) AiKeysDialog { showAiDialog = false }
+                          if (showVoiceDialog) VoicePickerDialog { showVoiceDialog = false }
+                          if (showNotifDialog) NotifReaderDialog { showNotifDialog = false }
+                          if (showHomeworkDialog) HomeworkSolverDialog { showHomeworkDialog = false }
+                      }
+                  }
+              }
+
+              override fun onNewIntent(intent: Intent) {
+                  super.onNewIntent(intent)
+                  if (intent.getBooleanExtra("extra_open_homework", false)) showHomeworkDialog = true
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  refreshBatteryFlag()
+                  refreshNotifState()
+                  attachServiceCallbacks()
+                  snap = JarvisMarkViiService.snapshot
+                  if (intent?.getBooleanExtra("extra_open_homework", false) == true) {
+                      intent?.removeExtra("extra_open_homework")
+                      showHomeworkDialog = true
+                  }
+              }
+
+              private fun attachServiceCallbacks() {
+                  JarvisMarkViiService.onSnapshot = { next -> runOnUiThread { snap = next } }
+                  JarvisMarkViiService.onChatMessage = { isUser, text, badge -> runOnUiThread { messages = messages + ChatMsg(isUser, text, badge) } }
+              }
+
+              private fun hasMicPerm(): Boolean = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+              private fun startOrListen() {
+                  val perms = mutableListOf<String>()
+                  if (!hasMicPerm()) perms.add(Manifest.permission.RECORD_AUDIO)
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) perms.add(Manifest.permission.POST_NOTIFICATIONS)
+                  if (perms.isNotEmpty()) { permLauncher.launch(perms.toTypedArray()); return }
+                  if (!MarkViiVoskEngine.isModelInstalled(this, selectedModelId)) { showVoskDialog = true; return }
+                  val act = if (snap.isServiceRunning) JarvisMarkViiService.ACTION_LISTEN else JarvisMarkViiService.ACTION_START
+                  val i = Intent(this, JarvisMarkViiService::class.java).apply { action = act }
+                  try { ContextCompat.startForegroundService(this, i) } catch (e: Exception) {
+                      messages = messages + ChatMsg(false, "Cannot start background mic: ${e.message}", "OS Restriction")
+                  }
+              }
+
+              private fun sendServiceAction(action: String) {
+                  if (!snap.isServiceRunning && action != JarvisMarkViiService.ACTION_START) return
+                  try { startService(Intent(this, JarvisMarkViiService::class.java).apply { this.action = action }) } catch (_: Exception) {}
+              }
+
+              private fun processLocalOrAi(raw: String) {
+                  val text = raw.trim()
+                  if (text.isBlank()) return
+                  messages = messages + ChatMsg(true, text)
+                  val local = JarviesCommands.handle(this, text)
+                  if (local.handled) {
+                      if (local.openHomework) showHomeworkDialog = true
+                      messages = messages + ChatMsg(false, local.reply, "Action")
+                      speakLocal(local.reply)
+                      return
+                  }
+                  val mode = activeMode
+                  thread {
+                      val reply = JarviesAiClient.ask(prefs, text, mode)
+                      runOnUiThread { messages = messages + ChatMsg(false, reply.text, reply.provider); speakLocal(reply.text) }
+                  }
+              }
+
+              private fun refreshNotifState() {
+                  notifAccessOn = JarvisNotificationListener.isEnabled(this)
+                  waInbox = JarvisNotificationListener.getAll()
+                  JarvisNotificationListener.onInboxUpdated = { list -> runOnUiThread { waInbox = list } }
+              }
+
+              private fun solveHomeworkBitmap(src: Bitmap) {
+                  if (hwSolving) return
+                  showHomeworkDialog = false
+                  hwSolving = true
+                  val maxDim = 1024
+                  val scaled = if (src.width > maxDim || src.height > maxDim) {
+                      val r = maxDim.toFloat() / maxOf(src.width, src.height)
+                      Bitmap.createScaledBitmap(src, (src.width * r).toInt().coerceAtLeast(1), (src.height * r).toInt().coerceAtLeast(1), true)
+                  } else src
+                  val out = ByteArrayOutputStream()
+                  scaled.compress(Bitmap.CompressFormat.JPEG, 80, out)
+                  val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                  val q = hwPrompt.trim()
+                  messages = messages + ChatMsg(true, "[Homework Photo] $q")
+                  messages = messages + ChatMsg(false, "Photo analyze kar raha hoon...", "Vision AI")
+                  thread {
+                      val reply = JarviesAiClient.askVision(prefs, b64, q, "Class 11")
+                      runOnUiThread {
+                          hwSolving = false
+                          messages = messages + ChatMsg(false, reply.text, reply.provider)
+                          speakLocal(reply.text)
+                      }
+                  }
+              }
+
+              private fun refreshBatteryFlag() {
+                  val pm = getSystemService(POWER_SERVICE) as PowerManager
+                  isIgnoringBattery = pm.isIgnoringBatteryOptimizations(packageName)
+              }
+
+              private fun requestAssistantRole() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                      val rm = getSystemService(RoleManager::class.java)
+                      if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && !rm.isRoleHeld(RoleManager.ROLE_ASSISTANT)) { roleLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT)); return }
+                  }
+                  try { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) } catch (_: Exception) {}
+              }
+
+              private fun launchSpeechOnce() {
+                  val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                  }
+                  try { speechOnceLauncher.launch(i) } catch (_: Exception) {}
+              }
+
+              @Composable
+              private fun Pill(label: String, bg: Color, border: Color, fg: Color, onClick: () -> Unit) {
+                  Surface(onClick = onClick, color = bg, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, border)) {
+                      Text(label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                  }
+              }
+
+              @Composable
+              private fun VoskModelDialog(onDismiss: () -> Unit) {
+                  AlertDialog(
+                      onDismissRequest = onDismiss,
+                      containerColor = Color(0xFF0B172A),
+                      title = { Text("On-Device Vosk Models", color = Color(0xFFE6F4FF), fontSize = 16.sp) },
+                      text = {
+                          Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                              Text("Audio stays 100% on your phone. Download once for offline screen-OFF 'Hey Jarvis' wake.", color = Color(0xFF93B4D4), fontSize = 11.sp)
+                              JarvisMarkViiConfig.MODELS.forEach { spec ->
+                                  val installed = MarkViiVoskEngine.isModelInstalled(this@MainActivity, spec.id)
+                                  val selected = selectedModelId == spec.id
+                                  Surface(color = if (selected) Color(0xFF10213B) else Color(0xFF060D19), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, if (selected) Color(0xFF22D3EE) else Color(0xFF173458)), modifier = Modifier.fillMaxWidth().clickable {
+                                      selectedModelId = spec.id; prefs.edit().putString(JarvisMarkViiConfig.KEY_MODEL_ID, spec.id).apply()
+                                      if (installed && snap.isServiceRunning) sendServiceAction(JarvisMarkViiService.ACTION_RELOAD_CONFIG)
+                                  }) {
+                                      Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                          Text("${spec.label} (${spec.sizeLabel})", color = Color(0xFFE6F4FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                          Text(if (installed) "Installed (Ready offline)" else "Not downloaded", color = if (installed) Color(0xFF34D399) else Color(0xFFFBBF24), fontSize = 11.sp)
+                                      }
+                                  }
+                              }
+                              if (isDownloading) {
+                                  LinearProgressIndicator(progress = { downloadPct / 100f }, modifier = Modifier.fillMaxWidth())
+                                  Text("$downloadPct% · $downloadLabel", color = Color(0xFF22D3EE), fontSize = 11.sp)
+                              }
+                              Button(enabled = !isDownloading, onClick = {
+                                  val spec = JarvisMarkViiConfig.specFor(selectedModelId)
+                                  isDownloading = true; downloadPct = 1; downloadLabel = "Starting..."
+                                  thread {
+                                      MarkViiVoskEngine.downloadAndInstall(this@MainActivity, spec,
+                                          onProgress = { pct, lbl -> runOnUiThread { downloadPct = pct; downloadLabel = lbl } },
+                                          onSuccess = { runOnUiThread { isDownloading = false; downloadLabel = "Installed!"; messages = messages + ChatMsg(false, "${spec.label} offline model installed! Ab Start 24/7 dabao.", "Vosk") } },
+                                          onError = { err -> runOnUiThread { isDownloading = false; downloadLabel = "Error: $err" } }
+                                      )
+                                  }
+                              }) { Text(if (MarkViiVoskEngine.isModelInstalled(this@MainActivity, selectedModelId)) "Re-download Selected" else "Download Selected Model") }
+                              Text("Conversation Timeout (seconds):", color = Color(0xFF93B4D4), fontSize = 11.sp)
+                              Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                  JarvisMarkViiConfig.TIMEOUT_OPTIONS.forEach { sec ->
+                                      Pill("${sec}s", if (convTimeoutSec == sec) Color(0xFF10213B) else Color(0xFF060D19), if (convTimeoutSec == sec) Color(0xFF22D3EE) else Color(0xFF173458), if (convTimeoutSec == sec) Color(0xFF22D3EE) else Color(0xFF93B4D4)) {
+                                          convTimeoutSec = sec; prefs.edit().putInt(JarvisMarkViiConfig.KEY_CONV_TIMEOUT, sec).apply()
+                                      }
+                                  }
+                              }
+                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                  Text("Battery-Saver VAD Gate", color = Color(0xFFE6F4FF), fontSize = 12.sp)
+                                  Switch(checked = vadSaver, onCheckedChange = {
+                                      vadSaver = it; prefs.edit().putBoolean(JarvisMarkViiConfig.KEY_VAD_SAVER, it).apply()
+                                      if (snap.isServiceRunning) sendServiceAction(JarvisMarkViiService.ACTION_RELOAD_CONFIG)
+                                  })
+                              }
+                          }
+                      },
+                      confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = Color(0xFF22D3EE)) } }
+                  )
+              }
+
+              @Composable
+              private fun DozeInfoDialog(onDismiss: () -> Unit) {
+                  AlertDialog(
+                      onDismissRequest = onDismiss,
+                      containerColor = Color(0xFF0B172A),
+                      title = { Text("Doze, Battery & Android 14–16", color = Color(0xFFE6F4FF), fontSize = 16.sp) },
+                      text = {
+                          Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                              Text("Battery Optimization: " + if (isIgnoringBattery) "UNRESTRICTED (Best)" else "OPTIMIZED (May pause in Doze)", color = if (isIgnoringBattery) Color(0xFF34D399) else Color(0xFFFBBF24), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                              Text("1. Android 14/15/16 does NOT allow apps to silently start the microphone after reboot — after reboot you will get a tap-to-activate notification.", color = Color(0xFF93B4D4), fontSize = 11.sp)
+                              Text("2. Doze mode & OEM battery savers (Xiaomi, Realme, Oppo, Vivo, Samsung) can throttle screen-OFF processing unless set to Unrestricted + Autostart ON.", color = Color(0xFF93B4D4), fontSize = 11.sp)
+                              Text("3. A visible MIC ACTIVE badge + notification remain shown whenever recording is active.", color = Color(0xFF93B4D4), fontSize = 11.sp)
+                              Button(onClick = {
+                                  try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) } catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) {} }
+                              }) { Text("Set Battery Unrestricted") }
+                              TextButton(onClick = { try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } catch (_: Exception) {} }) { Text("Allow Display Over Other Apps", color = Color(0xFF22D3EE), fontSize = 11.sp) }
+                          }
+                      },
+                      confirmButton = { TextButton(onClick = onDismiss) { Text("Close", color = Color(0xFF22D3EE)) } }
+                  )
+              }
+
+              @Composable
+              private fun AiKeysDialog(onDismiss: () -> Unit) {
+                  var preferred by remember { mutableStateOf(prefs.getString(JarvisMarkViiConfig.KEY_AI_PROVIDER, "Auto") ?: "Auto") }
+                  var gKey by remember { mutableStateOf(prefs.getString(JarvisMarkViiConfig.KEY_GEMINI, "") ?: "") }
+                  var grKey by remember { mutableStateOf(prefs.getString(JarvisMarkViiConfig.KEY_GROQ, "") ?: "") }
+                  var oKey by remember { mutableStateOf(prefs.getString(JarvisMarkViiConfig.KEY_OPENAI, "") ?: "") }
+                  var dsKey by remember { mutableStateOf(prefs.getString(JarvisMarkViiConfig.KEY_DEEPSEEK, "") ?: "") }
+                  var clKey by remember { mutableStateOf(prefs.getString(JarvisMarkViiConfig.KEY_CLAUDE, "") ?: "") }
+                  var miKey by remember { mutableStateOf(prefs.getString(JarvisMarkViiConfig.KEY_MISTRAL, "") ?: "") }
+                  var pxKey by remember { mutableStateOf(prefs.getString(JarvisMarkViiConfig.KEY_PERPLEXITY, "") ?: "") }
+                  var orKey by remember { mutableStateOf(prefs.getString(JarvisMarkViiConfig.KEY_OPENROUTER, "") ?: "") }
+                  AlertDialog(
+                      onDismissRequest = onDismiss, containerColor = Color(0xFF0B172A),
+                      title = { Text("All 8 AI Providers (Phone Local)", color = Color(0xFFE6F4FF), fontSize = 16.sp) },
+                      text = {
+                          Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                              Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                  listOf("Auto", "Gemini", "Groq", "OpenAI", "DeepSeek", "Claude", "Mistral", "Perplexity", "OpenRouter").forEach { p ->
+                                      Pill(p, if (preferred == p) Color(0xFF10213B) else Color(0xFF060D19), if (preferred == p) Color(0xFF22D3EE) else Color(0xFF173458), if (preferred == p) Color(0xFF22D3EE) else Color(0xFF93B4D4)) { preferred = p }
+                                  }
+                              }
+                              KeyField("Gemini Key (gemini-2.5-flash)", gKey) { gKey = it }
+                              KeyField("Groq Key (Llama 3.3 70B)", grKey) { grKey = it }
+                              KeyField("OpenAI Key (gpt-4o-mini)", oKey) { oKey = it }
+                              KeyField("DeepSeek Key (deepseek-chat)", dsKey) { dsKey = it }
+                              KeyField("Claude Key (3.5 Haiku)", clKey) { clKey = it }
+                              KeyField("Mistral Key (small-latest)", miKey) { miKey = it }
+                              KeyField("Perplexity Key (sonar web)", pxKey) { pxKey = it }
+                              KeyField("OpenRouter Key (free models)", orKey) { orKey = it }
+                          }
+                      },
+                      confirmButton = { Button(onClick = { prefs.edit().putString(JarvisMarkViiConfig.KEY_AI_PROVIDER, preferred).putString(JarvisMarkViiConfig.KEY_GEMINI, gKey.trim()).putString(JarvisMarkViiConfig.KEY_GROQ, grKey.trim()).putString(JarvisMarkViiConfig.KEY_OPENAI, oKey.trim()).putString(JarvisMarkViiConfig.KEY_DEEPSEEK, dsKey.trim()).putString(JarvisMarkViiConfig.KEY_CLAUDE, clKey.trim()).putString(JarvisMarkViiConfig.KEY_MISTRAL, miKey.trim()).putString(JarvisMarkViiConfig.KEY_PERPLEXITY, pxKey.trim()).putString(JarvisMarkViiConfig.KEY_OPENROUTER, orKey.trim()).apply(); onDismiss(); messages = messages + ChatMsg(false, "All AI keys saved ($preferred).", "System") }) { Text("Save") } },
+                      dismissButton = { TextButton(onClick = onDismiss) { Text("Close", color = Color(0xFF93B4D4)) } }
+                  )
+              }
+
+              @Composable
+              private fun KeyField(label: String, value: String, onChange: (String) -> Unit) {
+                  OutlinedTextField(value = value, onValueChange = onChange, label = { Text(label, fontSize = 11.sp) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+              }
+
+              @Composable
+              private fun VoicePickerDialog(onDismiss: () -> Unit) {
+                  var pitch by remember { mutableStateOf(voicePitch) }
+                  var rate by remember { mutableStateOf(voiceRate) }
+                  AlertDialog(
+                      onDismissRequest = onDismiss, containerColor = Color(0xFF0B172A),
+                      title = { Text("Deep Male Voice", color = Color(0xFFE6F4FF), fontSize = 16.sp) },
+                      text = {
+                          Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                              Text("Pitch: ${"%.2f".format(pitch)}", color = Color(0xFF93B4D4), fontSize = 11.sp)
+                              Slider(value = pitch, onValueChange = { pitch = it }, valueRange = 0.60f..1.15f)
+                              Text("Speed: ${"%.2f".format(rate)}", color = Color(0xFF93B4D4), fontSize = 11.sp)
+                              Slider(value = rate, onValueChange = { rate = it }, valueRange = 0.75f..1.25f)
+                              Button(onClick = { voicePitch = pitch; voiceRate = rate; prefs.edit().putFloat(JarvisMarkViiConfig.KEY_VOICE_PITCH, pitch).putFloat(JarvisMarkViiConfig.KEY_VOICE_RATE, rate).apply(); applyVoice(); speakLocal(JarviesCommands.wakeGreeting()) }) { Text("Test Male Voice") }
+                              TextButton(onClick = { try { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) } catch (_: Exception) {} }) { Text("Install More Male Voices", color = Color(0xFF22D3EE), fontSize = 11.sp) }
+                              availableVoices.take(16).forEach { v ->
+                                  val sel = v.name == selectedVoiceName
+                                  Surface(color = if (sel) Color(0xFF10213B) else Color(0xFF060D19), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, if (sel) Color(0xFF22D3EE) else Color(0xFF173458)), modifier = Modifier.fillMaxWidth().clickable { selectedVoiceName = v.name; voicePitch = pitch; voiceRate = rate; prefs.edit().putString(JarvisMarkViiConfig.KEY_VOICE_NAME, v.name).putFloat(JarvisMarkViiConfig.KEY_VOICE_PITCH, pitch).putFloat(JarvisMarkViiConfig.KEY_VOICE_RATE, rate).apply(); applyVoice(); speakLocal("Voice updated, sir.") }) {
+                                      Text("[${if (isLikelyMale(v)) "MALE" else "VOICE"} · ${v.locale.toLanguageTag()}] ${v.name}", color = Color(0xFFE6F4FF), fontSize = 11.sp, modifier = Modifier.padding(8.dp))
+                                  }
+                              }
+                          }
+                      },
+                      confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = Color(0xFF22D3EE)) } }
+                  )
+              }
+
+              private fun isLikelyMale(v: Voice): Boolean {
+                  val n = v.name.lowercase(Locale.US)
+                  if (n.contains("female") || listOf("-ena-", "-enb-", "-enf-", "-hia-", "-hib-", "-hic-", "-gba-", "-gbc-", "-tpf-", "-iob-").any { n.contains(it) }) return false
+                  return listOf("male", "-ene-", "-end-", "-enc-", "-hie-", "-hid-", "-gbd-", "-rjs-", "-tpd-", "-iom-", "-sfg-", "-iol-", "wavenet-b", "wavenet-d").any { n.contains(it) }
+              }
+
+              private fun voiceScore(v: Voice): Int {
+                  val l = v.locale.toLanguageTag().lowercase(Locale.US)
+                  return (if (isLikelyMale(v)) 100 else 0) + (if (l.startsWith("en-in")) 40 else if (l.startsWith("hi-in")) 30 else if (l.startsWith("en-gb")) 25 else 10)
+              }
+
+              private fun applyVoice() {
+                  val e = tts ?: return
+                  val v = availableVoices.firstOrNull { it.name == selectedVoiceName } ?: availableVoices.firstOrNull { isLikelyMale(it) } ?: availableVoices.firstOrNull()
+                  if (v != null) { e.voice = v; selectedVoiceName = v.name }
+                  e.setPitch(voicePitch); e.setSpeechRate(voiceRate)
+              }
+
+              override fun onInit(status: Int) {
+                  if (status == TextToSpeech.SUCCESS) {
+                      tts?.setLanguage(Locale.forLanguageTag("en-IN"))
+                      availableVoices = tts?.voices?.filter { val l = it.locale.language.lowercase(Locale.US); l == "en" || l == "hi" }?.sortedByDescending { voiceScore(it) } ?: emptyList()
+                      applyVoice()
+                      ttsReady = true
+                      if (!hasGreeted) { hasGreeted = true; speakLocal(JarviesCommands.wakeGreeting()) }
+                  }
+              }
+
+              private fun speakLocal(text: String) {
+                  if (!ttsReady) return
+                  applyVoice()
+                  tts?.speak(text.replace(Regex("[*`#]+"), "").take(450), TextToSpeech.QUEUE_FLUSH, null, "ui_utt")
+              }
+
+              @Composable
+              private fun NotifReaderDialog(onDismiss: () -> Unit) {
+                  AlertDialog(
+                      onDismissRequest = onDismiss, containerColor = Color(0xFF0B172A),
+                      title = { Text("WhatsApp & SMS Reader", color = Color(0xFFE6F4FF), fontSize = 16.sp) },
+                      text = {
+                          Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                              Text(if (notifAccessOn) "Notification Access: ON (Ready)" else "Notification Access: OFF (Required for WhatsApp reading)", color = if (notifAccessOn) Color(0xFF34D399) else Color(0xFFFBBF24), fontSize = 11.sp)
+                              Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                  Pill("Open Settings", Color(0xFF10213B), Color(0xFF22D3EE), Color(0xFF22D3EE)) { JarvisNotificationListener.openSettings(this@MainActivity) }
+                                  Pill("Read All", Color(0xFF060D19), Color(0xFF173458), Color(0xFFE6F4FF)) { onDismiss(); processLocalOrAi("check whatsapp") }
+                                  Pill("Clear", Color(0xFF060D19), Color(0xFF173458), Color(0xFFF87171)) { JarvisNotificationListener.clearAll() }
+                              }
+                              if (waInbox.isEmpty()) {
+                                  Text("Abhi koi unread WhatsApp ya SMS message nahi hai.", color = Color(0xFF93B4D4), fontSize = 12.sp)
+                              } else {
+                                  waInbox.take(10).forEach { m ->
+                                      Surface(color = Color(0xFF060D19), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, Color(0xFF173458)), modifier = Modifier.fillMaxWidth()) {
+                                          Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                              Text("${m.sender} · ${m.appLabel} · ${m.timeLabel}", color = Color(0xFF22D3EE), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                              Text(m.text, color = Color(0xFFE6F4FF), fontSize = 12.sp)
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+                      },
+                      confirmButton = { TextButton(onClick = onDismiss) { Text("Close", color = Color(0xFF22D3EE)) } }
+                  )
+              }
+
+              @Composable
+              private fun HomeworkSolverDialog(onDismiss: () -> Unit) {
+                  AlertDialog(
+                      onDismissRequest = onDismiss, containerColor = Color(0xFF0B172A),
+                      title = { Text("Camera OCR Homework Solver", color = Color(0xFFE6F4FF), fontSize = 16.sp) },
+                      text = {
+                          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                              Text("Physics, Maths, Chemistry ya Python question ka photo lein — Gemini / OpenAI / Claude step-by-step Hinglish mein solve karega.", color = Color(0xFF93B4D4), fontSize = 12.sp)
+                              OutlinedTextField(value = hwPrompt, onValueChange = { hwPrompt = it }, label = { Text("Instruction (optional)", fontSize = 11.sp) }, modifier = Modifier.fillMaxWidth())
+                              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                  Button(onClick = { cameraPreviewLauncher.launch(null) }, enabled = !hwSolving) { Text("Camera") }
+                                  OutlinedButton(onClick = { galleryImageLauncher.launch("image/*") }, enabled = !hwSolving) { Text("Gallery", color = Color(0xFFE6F4FF)) }
+                              }
+                          }
+                      },
+                      confirmButton = { TextButton(onClick = onDismiss) { Text("Close", color = Color(0xFF93B4D4)) } }
+                  )
+              }
+
+              override fun onDestroy() {
+                  JarvisMarkViiService.onSnapshot = null
+                  JarvisMarkViiService.onChatMessage = null
+                  JarvisNotificationListener.onInboxUpdated = null
+                  tts?.stop(); tts?.shutdown()
+                  super.onDestroy()
+              }
+          }
+          KT_EOF
+
+      - name: Build Debug APK
+        run: |
+          set -euo pipefail
+          gradle --version
+          if ! gradle assembleDebug --no-daemon --stacktrace > gradle-build.log 2>&1; then
+            echo "===== EXACT GRADLE ERROR SUMMARY ====="
+            grep -nE "^(e: |FAILURE:|\\* What went wrong:|> Task .* FAILED|Execution failed|Caused by:|ERROR:|AAPT:)" gradle-build.log -A 3 | head -n 120 || true
+            echo "===== LAST 50 LINES OF BUILD LOG ====="
+            tail -n 50 gradle-build.log || true
+            FIRST_ERR="$(grep -m 1 -E "^(e: |Execution failed|Caused by:|AAPT:|ERROR:)" gradle-build.log || tail -n 1 gradle-build.log || echo "Gradle build failed")"
+            SAFE_ERR="$(printf '%s' "$FIRST_ERR" | tr '\r\n' '  ' | cut -c1-400)"
+            echo "::error title=Gradle Build Error::${SAFE_ERR}"
+            exit 1
+          fi
+          tail -n 30 gradle-build.log || true
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload Debug APK artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaurav-jarvis-mark8-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload Build Error Log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-error-log
+          path: gradle-build.log
+          if-no-files-found: ignore
